@@ -74,7 +74,7 @@ export class InAppMessages {
     this.instanceId = instanceId ?? push?.instanceId;
     if (!this.instanceId) throw new Error('InAppMessages: pass push or instanceId');
     this._push = push ?? null;
-    this._endpoint = String(endpoint ?? push?._endpoint ?? DEFAULT_ENDPOINT).replace(/\/+$/, '');
+    this._endpoint = trimSlashes(String(endpoint ?? push?._endpoint ?? DEFAULT_ENDPOINT));
     this._storage = storage;
     this._locale = locale ?? defaultLocale();
     this._appVersion = appVersion;
@@ -374,6 +374,12 @@ export function InAppMessageHost({ messages, theme, dark, locale }) {
       card,
     ),
   );
+}
+
+function trimSlashes(s) {
+  let end = s.length;
+  while (end > 0 && s[end - 1] === '/') end--;
+  return s.slice(0, end);
 }
 
 function defaultLocale() {
