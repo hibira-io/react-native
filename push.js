@@ -281,6 +281,35 @@ export class HibiraPush {
     }
   }
 
+  /**
+   * Sets tags on this device for segments in the Hibira portal:
+   * { plan: 'pro', trial: null } (null deletes the key). A Hibira extension.
+   */
+  setTags(tags) {
+    if (!tags || typeof tags !== 'object' || Array.isArray(tags)) {
+      throw new TypeError('setTags: tags must be an object of key: value (or null to delete)');
+    }
+    return this._deviceCall('PUT', '/tags', { tags }).then(() => undefined);
+  }
+
+  /**
+   * Records an app session for segments (last active, session count,
+   * language, app version). The server keeps at most one per device per 30
+   * minutes. Registered devices only; never rejects.
+   */
+  async reportSession({ locale, appVersion } = {}) {
+    try {
+      await this._load();
+      const deviceId = this._state?.deviceId;
+      if (!deviceId) return;
+      const body = { event: 'session', deviceId, locale: locale ?? defaultLocale() };
+      if (appVersion) body.appVersion = String(appVersion);
+      await this._request('POST', `/reporting_api/v2/instances/${encodeURIComponent(this.instanceId)}/events`, body);
+    } catch {
+      // Best effort: a lost session only makes "last active" a bit older.
+    }
+  }
+
   _devicePath(s) {
     return `/device_api/v1/instances/${encodeURIComponent(this.instanceId)}/devices/${s.platform}/${encodeURIComponent(s.deviceId)}`;
   }
@@ -371,6 +400,14 @@ export function useHibiraPush(push, { interests, userId, tokenProvider, enabled 
   }, [push, deviceId, userId]);
 
   return { deviceId, error, ready: deviceId != null };
+}
+
+function defaultLocale() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().locale || '';
+  } catch {
+    return '';
+  }
 }
 
 // 404 "Device not found", not "Instance not found" (a wrong instance ID).

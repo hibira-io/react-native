@@ -93,3 +93,17 @@ export function ChatScreens() {
     </ChatUIProvider>
   );
 }
+
+// In-app messages
+import { InAppMessageHost, InAppMessages, useInAppMessage, type InAppMessage } from '@hibira-io/react-native/in-app';
+const inApp = new InAppMessages({ push: manual, onAction: ({ button }) => button.action === 'deeplink' });
+const stopInApp: () => void = inApp.start();
+void inApp.trigger('checkout');
+void manual.setTags({ plan: 'pro', trial: null });
+void manual.reportSession({ appVersion: '1.0.0' });
+function InAppRoot() {
+  const m: InAppMessage | null = useInAppMessage(inApp);
+  return <InAppMessageHost messages={inApp} dark={m?.content.layout === 'fullscreen'} theme={{ accent: '#e11d48' }} />;
+}
+void stopInApp;
+void InAppRoot;

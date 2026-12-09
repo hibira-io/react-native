@@ -75,6 +75,10 @@ export class HibiraPush {
   clearDeviceInterests(): Promise<void>;
   /** Links the device to a user; the user cannot change until stop(). */
   setUserId(userId: string, tokenProvider: PushTokenProvider): Promise<void>;
+  /** Sets tags for segments; null deletes a key. */
+  setTags(tags: { [key: string]: string | number | boolean | null }): Promise<void>;
+  /** Records an app session for segments (last active, sessions, language). Never rejects. */
+  reportSession(options?: { locale?: string; appVersion?: string }): Promise<void>;
   /** Deletes the device (sign out). */
   stop(): Promise<void>;
   clearAllState(): Promise<string>;
