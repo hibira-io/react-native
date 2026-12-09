@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- `@hibira-io/react-native/waiting-room`: queue inside the app for a Hibira waiting room. `useWaitingRoom()` / `createWaitingRoom()` follow the line live (edge socket, polling fallback), keep the ticket in AsyncStorage, take the pass when it's the app's turn, and `waitingRoomHeaders()` sends it to your API as the room's cookie. Access codes and signed invites (`code`) skip the line or open invite-only rooms.
+
 ## 0.3.0
 
 - `@hibira-io/react-native/push`: the default endpoint is now

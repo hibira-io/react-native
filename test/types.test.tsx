@@ -70,3 +70,12 @@ function ChatScreen() {
   return [messageText(first, 'ja'), room.typingUsers.join(','), list.unread.toFixed(), room.hasOlder];
 }
 void ChatScreen;
+
+import { createWaitingRoom, useWaitingRoom, waitingRoomHeaders } from '../waiting-room.js';
+export function WaitingRoomTypes() {
+  const wr = useWaitingRoom({ key: 'k', room: 'drop', code: 'PRESS2026' });
+  const headers: Record<string, string> = wr.phase === 'turn' ? wr.headers : waitingRoomHeaders('drop', null);
+  const store = createWaitingRoom({ key: 'k', room: 'drop' });
+  const pos: number = store.getState().position;
+  return [headers, pos];
+}
