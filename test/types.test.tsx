@@ -79,3 +79,17 @@ export function WaitingRoomTypes() {
   const pos: number = store.getState().position;
   return [headers, pos];
 }
+
+// Chat UI kit.
+import { ChatUIProvider, ConversationList, ConversationView, darkTheme, chatUIStrings, type ChatTheme } from '@hibira-io/react-native/chat-ui';
+
+const uiClient = createChatClient({ appId: 'a', tokenUrl: '/token' });
+const theme: Partial<ChatTheme> = { ...darkTheme, accent: '#e5484d' };
+export function ChatScreens() {
+  return (
+    <ChatUIProvider theme={theme} locale="zh-TW" displayName={(id) => id.toUpperCase()} strings={{ send: chatUIStrings('ja').send }}>
+      <ConversationList client={uiClient} onSelect={(c) => c.last_message?.text} />
+      <ConversationView client={uiClient} conversationId="c" language="ja" onPickAttachment={async () => ({ uri: 'file:///a.png' })} onCopy={(t) => t.length} />
+    </ChatUIProvider>
+  );
+}
