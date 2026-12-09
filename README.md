@@ -307,6 +307,52 @@ the translation (translation needs a Chat add-on on the hosted service).
 
 中文摘要：`@hibira-io/react-native/chat` 是 Hibira Chat API 的 React Native 用戶端。`useChatClient` 用 provider 的連線收 `chat.*` 即時事件（使用者需先 `pusher.signin()`），`useChatConversation` 提供單一對話的訊息、往前翻頁、輸入中、已讀與翻譯，重連後自動補齊；`useChatConversations` 提供含未讀數的對話列表。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點；建立對話、加成員仍由你的後端呼叫。
 
+### Voice and video calls
+
+`@hibira-io/react-native/calls` adds calls of up to 8 people to any
+conversation, on top of [react-native-webrtc](https://github.com/react-native-webrtc/react-native-webrtc)
+(`npm install react-native-webrtc`, or `npx expo install react-native-webrtc
+@config-plugins/react-native-webrtc` in a development build). Hibira keeps
+track of who is in the call and runs the media servers, so you need no media
+server of your own; calls must be turned on for the app first (Chat API
+settings, or `PUT /apps/{app_id}/chat/calls/settings`).
+
+```jsx
+import * as rtc from 'react-native-webrtc';
+import { startCall, joinCall, useCall, useIncomingCall } from '@hibira-io/react-native/calls';
+
+function Calls({ chat, pusher, me, conversationId }) {
+  const [session, setSession] = useState(null);
+  const ringing = useIncomingCall(pusher, me); // a call someone else started
+  const { participants, remoteStreams, audioMuted } = useCall(session);
+
+  if (ringing && !session) {
+    return (
+      <>
+        <Button title="Answer" onPress={async () => setSession(await joinCall(chat, ringing.conversation_id, ringing.id, { pusher, rtc }))} />
+        <Button title="Decline" onPress={() => chat.declineCall(ringing.conversation_id, ringing.id)} />
+      </>
+    );
+  }
+  if (!session) return <Button title="Video call" onPress={async () => setSession(await startCall(chat, conversationId, { pusher, rtc, video: true }))} />;
+  return (
+    <>
+      {[...remoteStreams].map(([user, stream]) => <RTCView key={user} streamURL={stream.toURL()} style={{ flex: 1 }} />)}
+      <Button title={audioMuted ? 'Unmute' : 'Mute'} onPress={() => session.setMuted(!audioMuted)} />
+      <Button title="Hang up" onPress={() => session.leave().then(() => setSession(null))} />
+    </>
+  );
+}
+```
+
+The call rings every other member (with a push notification when the app is
+closed) for 60 seconds. Members join and leave as they like; the call ends
+when fewer than two are left, and a system message with its length is added
+to the conversation. Each plan includes a number of call minutes a month,
+counted per participant.
+
+中文摘要：`@hibira-io/react-native/calls` 讓對話直接通話（語音或視訊，最多 8 人），搭配 react-native-webrtc。`startCall` 發起、`joinCall` 加入、`useIncomingCall` 取得別人打來的電話、`useCall` 取得參與者與對方的影音串流；媒體伺服器由 Hibira 負責，App 需先在 Chat API 設定開啟通話。每個方案每月含一定的通話分鐘數（以每位參與者計）。
+
 ## Waiting room
 
 Queue inside the app before calling an API that a
