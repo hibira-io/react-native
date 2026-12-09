@@ -79,6 +79,8 @@ export class HibiraPush {
   setTags(tags: { [key: string]: string | number | boolean | null }): Promise<void>;
   /** Records an app session for segments (last active, sessions, language). Never rejects. */
   reportSession(options?: { locale?: string; appVersion?: string }): Promise<void>;
+  /** Reports an event (such as 'purchase') that can start a journey. Never rejects on network errors. */
+  track(name: string): Promise<void>;
   /** Deletes the device (sign out). */
   stop(): Promise<void>;
   clearAllState(): Promise<string>;

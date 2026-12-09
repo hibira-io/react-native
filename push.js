@@ -310,6 +310,26 @@ export class HibiraPush {
     }
   }
 
+  /**
+   * Reports an event, such as 'purchase', that can start a journey set to
+   * "When an event happens" in the Hibira portal. Names are 1 to 64
+   * letters, digits, _ . : or -. Registered devices only; never rejects on
+   * network errors.
+   */
+  async track(name) {
+    if (typeof name !== 'string' || !/^[A-Za-z0-9_.:-]{1,64}$/.test(name)) {
+      throw new TypeError('track: event names are 1 to 64 letters, digits, _ . : or -');
+    }
+    try {
+      await this._load();
+      const deviceId = this._state?.deviceId;
+      if (!deviceId) return;
+      await this._request('POST', `/reporting_api/v2/instances/${encodeURIComponent(this.instanceId)}/events`, { event: 'track', name, deviceId });
+    } catch {
+      // Best effort, like the session report.
+    }
+  }
+
   _devicePath(s) {
     return `/device_api/v1/instances/${encodeURIComponent(this.instanceId)}/devices/${s.platform}/${encodeURIComponent(s.deviceId)}`;
   }

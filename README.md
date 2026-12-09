@@ -256,6 +256,13 @@ sends and for in-app messages:
 await push.setTags({ plan: 'pro', city: 'taipei', trial: null }); // null deletes a key
 ```
 
+A journey in the portal set to "When an event happens" starts when the app
+reports that event:
+
+```js
+push.track('purchase'); // 1 to 64 letters, digits, _ . : -
+```
+
 In-app messages are the pop-ups and banners made in the portal (Push →
 In-app messages) or through the API. `InAppMessages` loads the ones for this
 device and `InAppMessageHost` shows them with React Native's own components
@@ -301,7 +308,7 @@ inApp.trigger('checkout');
   gives you the current message if you'd rather draw it yourself (call
   `inApp.press(button)` and `inApp.dismiss()`).
 
-中文摘要：`push.setTags()` 為裝置設定標籤，用來分眾（入口網站的 Push → 分眾）。`@hibira-io/react-native/in-app` 顯示在入口網站或 API 建立的 App 內訊息：`InAppMessages` 依裝置的分眾與語言載入訊息，`InAppMessageHost` 用 React Native 內建元件顯示（對話框、全螢幕、上方或下方橫幅），Expo Go 也能用。`start()` 開始一個工作階段（離開 30 分鐘以上再回來算新的一次），會回報工作階段並顯示「開啟 App 時」的訊息；`trigger('事件')` 顯示「發生事件時」的訊息。每次只顯示一則：排程與頻率允許的訊息中優先順序最高的。按鈕可開 https 連結、App 深層連結、設定標籤或關閉；不安全的連結一律不開。
+中文摘要：`push.setTags()` 為裝置設定標籤，用來分眾（入口網站的 Push → 分眾）。`push.track('purchase')` 回報事件，讓裝置進入設成「發生某個事件時」的旅程。`@hibira-io/react-native/in-app` 顯示在入口網站或 API 建立的 App 內訊息：`InAppMessages` 依裝置的分眾與語言載入訊息，`InAppMessageHost` 用 React Native 內建元件顯示（對話框、全螢幕、上方或下方橫幅），Expo Go 也能用。`start()` 開始一個工作階段（離開 30 分鐘以上再回來算新的一次），會回報工作階段並顯示「開啟 App 時」的訊息；`trigger('事件')` 顯示「發生事件時」的訊息。每次只顯示一則：排程與頻率允許的訊息中優先順序最高的。按鈕可開 https 連結、App 深層連結、設定標籤或關閉；不安全的連結一律不開。
 
 ## Chat
 

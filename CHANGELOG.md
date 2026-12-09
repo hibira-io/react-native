@@ -11,6 +11,8 @@
   deep links, set tags or close. Impressions, clicks and dismissals are reported.
 - `@hibira-io/react-native/push`: `setTags()` for segments and
   `reportSession()` (used by in-app messages).
+- `@hibira-io/react-native/push`: `track(name)` reports an event that can
+  start a journey.
 
 ## 0.4.0
 
