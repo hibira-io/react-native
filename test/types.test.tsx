@@ -124,3 +124,21 @@ function InAppRoot() {
 }
 void stopInApp;
 void InAppRoot;
+
+import { LiveChat, liveChatURL, parseLiveChatEvent, type LiveChatEvent } from '@hibira-io/react-native/live-chat';
+
+export function LiveChatScreen({ close }: { close: () => void }) {
+  const url: string = liveChatURL({ workspace: 'ws_x', appId: 'com.example.shop', user: { id: 'u1', hash: 'h' } });
+  const e: LiveChatEvent | null = parseLiveChatEvent('{}');
+  return (
+    <LiveChat
+      workspace="ws_x"
+      appId="com.example.shop"
+      screen={url + (e?.type ?? '')}
+      topic="sales"
+      onClose={close}
+      onEvent={(ev) => (ev.type === 'message' ? ev.text.length : 0)}
+      style={{ flex: 1 }}
+    />
+  );
+}

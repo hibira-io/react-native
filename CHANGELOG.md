@@ -21,6 +21,7 @@
   `useCall`, `useIncomingCall` and `onCallEvents`. The chat client gains the
   call routes (`startCall`, `activeCall`, `joinCall`, `declineCall`,
   `leaveCall`, ...), and `chat.call` joins `CHAT_EVENTS`.
+- `@hibira-io/react-native/live-chat`: `LiveChat` shows a Hibira Live Chat workspace's chat full screen in a `react-native-webview` (optional peer dependency), with verified users, guest name and email, the screen that opened it, topic, language and colour; `onEvent` / `onClose`; links open in the browser. `liveChatURL()`, `parseLiveChatEvent()` and `staysInChat()` for your own web view.
 - `@hibira-io/react-native/waiting-room`: queue inside the app for a Hibira waiting room. `useWaitingRoom()` / `createWaitingRoom()` follow the line live (edge socket, polling fallback), keep the ticket in AsyncStorage, take the pass when it's the app's turn, and `waitingRoomHeaders()` sends it to your API as the room's cookie. Access codes and signed invites (`code`) skip the line or open invite-only rooms.
 - `@hibira-io/react-native/chat-ui`: a ready-made chat UI kit on top of the
   chat client. `ConversationList` (previews, times, unread badges) and
