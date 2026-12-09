@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- `@hibira-io/react-native/in-app`: in-app messages from Hibira Push.
+  `InAppMessages` loads the messages for the device (or, before it is
+  registered, those without an audience), starts a session on launch and after
+  30 minutes away, and shows one message per trigger by priority, schedule and
+  frequency (kept in AsyncStorage). `InAppMessageHost` draws modal, full-screen
+  and banner messages with React Native components; buttons open https and
+  deep links, set tags or close. Impressions, clicks and dismissals are reported.
+- `@hibira-io/react-native/push`: `setTags()` for segments and
+  `reportSession()` (used by in-app messages).
+- `@hibira-io/react-native/push`: `track(name)` reports an event that can
+  start a journey.
+
 ## 0.4.0
 
 - `@hibira-io/react-native/calls`: voice and video calls in Chat API

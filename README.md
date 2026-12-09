@@ -247,6 +247,69 @@ messaging().onTokenRefresh((token) => push.updateToken(token));
 
 Pass `endpoint` for a self-hosted server.
 
+### Tags and in-app messages
+
+Tags put devices into segments made in the portal (Push → Segments), for
+sends and for in-app messages:
+
+```js
+await push.setTags({ plan: 'pro', city: 'taipei', trial: null }); // null deletes a key
+```
+
+A journey in the portal set to "When an event happens" starts when the app
+reports that event:
+
+```js
+push.track('purchase'); // 1 to 64 letters, digits, _ . : -
+```
+
+In-app messages are the pop-ups and banners made in the portal (Push →
+In-app messages) or through the API. `InAppMessages` loads the ones for this
+device and `InAppMessageHost` shows them with React Native's own components
+(modal, full screen, or a banner at the top or bottom), so it works in Expo
+Go too:
+
+```jsx
+import { useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { InAppMessages, InAppMessageHost } from '@hibira-io/react-native/in-app';
+
+const inApp = new InAppMessages({ push, storage: AsyncStorage, appVersion: '2.1.0' });
+
+export default function App() {
+  useEffect(() => inApp.start(), []);
+  return (
+    <>
+      <Navigation />
+      <InAppMessageHost messages={inApp} />
+    </>
+  );
+}
+
+// Messages set to "When an event happens":
+inApp.trigger('checkout');
+```
+
+- `start()` begins a session now and each time the app comes back after 30
+  minutes or more away: it reports the session (last active, language and
+  app version for segments), loads the messages and shows the one set to
+  "When the app opens". It returns a stop function.
+- Each trigger shows one message: the highest priority one whose schedule
+  and frequency allow it. How often each message was shown is kept in
+  `storage`. `resetFrequency()` forgets it.
+- Buttons open `https://` links and app deep links (never `javascript:`,
+  `data:` or `file:`), set a tag, or close the message. Return `true` from
+  `onAction({ message, button })` to handle a button yourself.
+- Before the device is registered (or without push permission), pass
+  `instanceId` instead of `push`: the app gets messages without an audience,
+  in `locale`.
+- Impressions, clicks and dismissals show on the message's report in the
+  portal. `theme` and `dark` change the colors; `useInAppMessage(inApp)`
+  gives you the current message if you'd rather draw it yourself (call
+  `inApp.press(button)` and `inApp.dismiss()`).
+
+中文摘要：`push.setTags()` 為裝置設定標籤，用來分眾（入口網站的 Push → 分眾）。`push.track('purchase')` 回報事件，讓裝置進入設成「發生某個事件時」的旅程。`@hibira-io/react-native/in-app` 顯示在入口網站或 API 建立的 App 內訊息：`InAppMessages` 依裝置的分眾與語言載入訊息，`InAppMessageHost` 用 React Native 內建元件顯示（對話框、全螢幕、上方或下方橫幅），Expo Go 也能用。`start()` 開始一個工作階段（離開 30 分鐘以上再回來算新的一次），會回報工作階段並顯示「開啟 App 時」的訊息；`trigger('事件')` 顯示「發生事件時」的訊息。每次只顯示一則：排程與頻率允許的訊息中優先順序最高的。按鈕可開 https 連結、App 深層連結、設定標籤或關閉；不安全的連結一律不開。
+
 ## Chat
 
 `@hibira-io/react-native/chat` is a client for the
