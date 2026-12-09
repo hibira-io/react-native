@@ -15,7 +15,11 @@ import { WebView } from 'react-native-webview';
 export const DEFAULT_LIVE_CHAT_URL = 'https://api.hibira.io/live-chat';
 
 const esc = encodeURIComponent;
-const trim = (u) => u.replace(/\/+$/, '');
+const trim = (u) => {
+  let end = u.length;
+  while (end > 0 && u[end - 1] === '/') end--;
+  return u.slice(0, end);
+};
 
 function deviceLanguage() {
   try {
