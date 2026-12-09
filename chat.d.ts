@@ -91,6 +91,46 @@ export interface ChatClientOptions {
 type Opts = { signal?: AbortSignal };
 export type ChatEventHandler = (event: string, data: any) => void;
 
+export interface SessionDescription {
+  type: 'offer' | 'answer';
+  sdp: string;
+}
+
+export interface CallParticipant {
+  user_id: string;
+  joined_at: string;
+  seen_at: string;
+  tracks: { name: string; kind: 'audio' | 'video' | 'screen' }[];
+  audio_muted?: boolean;
+  video_muted?: boolean;
+}
+
+export interface Call {
+  id: string;
+  app_id: string;
+  conversation_id: string;
+  started_by: string;
+  video: boolean;
+  created_at: string;
+  answered_at?: string;
+  participants: CallParticipant[];
+  declined?: string[];
+  metadata?: Record<string, unknown>;
+  ended_at?: string;
+  end_reason?: 'ended' | 'missed' | 'declined' | 'server' | 'limit';
+}
+
+export interface CallTracksRequest {
+  session_description?: SessionDescription;
+  tracks: ({ location: 'local'; mid: string; name: string; kind: 'audio' | 'video' | 'screen' } | { location: 'remote'; publisher: string; name: string })[];
+}
+
+export interface CallTracksAnswer {
+  session_description?: SessionDescription;
+  requires_immediate_renegotiation?: boolean;
+  tracks: { mid?: string; name?: string; publisher?: string; error_code?: string; error_description?: string }[];
+}
+
 export interface ChatClient {
   /** The token's user (sub), once a token is known. */
   user(): string;
@@ -107,6 +147,18 @@ export interface ChatClient {
   read(id: string, seq: number): Promise<{ read_seq: number }>;
   typing(id: string, typing?: boolean): Promise<unknown>;
   translate(id: string, seq: number, language: string): Promise<ChatMessage>;
+  /** Starts a call, or returns the one in progress (created: false). */
+  startCall(id: string, options?: { video?: boolean; metadata?: Record<string, unknown> }): Promise<{ call: Call; created: boolean }>;
+  /** The conversation's call in progress, or null. */
+  activeCall(id: string, options?: Opts): Promise<Call | null>;
+  joinCall(id: string, callId: string): Promise<{ call: Call; ice_servers: { urls: string[]; username?: string; credential?: string }[]; heartbeat_seconds: number; video: boolean }>;
+  declineCall(id: string, callId: string): Promise<unknown>;
+  leaveCall(id: string, callId: string): Promise<unknown>;
+  callTracks(id: string, callId: string, body: CallTracksRequest): Promise<CallTracksAnswer>;
+  closeCallTracks(id: string, callId: string, body: { mids: string[]; session_description?: SessionDescription; force?: boolean }): Promise<Partial<CallTracksAnswer>>;
+  renegotiate(id: string, callId: string, answer: SessionDescription): Promise<unknown>;
+  callState(id: string, callId: string, state: { audio_muted?: boolean; video_muted?: boolean }): Promise<{ call: Call }>;
+  callHeartbeat(id: string, callId: string): Promise<{ call: Call }>;
   me(): Promise<{ user_id: string; language?: string | null }>;
   setLanguage(language: string | null): Promise<{ user_id: string; language?: string | null }>;
   upload(id: string, file: UploadFile, options?: { name?: string; type?: string; size?: number }): Promise<ChatAttachment>;
