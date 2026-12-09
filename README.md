@@ -343,6 +343,43 @@ code ends in `error` with `code_required`, `bad_code`, `code_expired` or
 `code_used_up`. For one-place-per-customer rooms, pass the `user` token your
 server signs.
 
+## Live Chat in your app
+
+Your [Hibira Live Chat](https://hibira.io/live-chat) support chat, full
+screen inside the app: the same AI assistant, team inbox, business hours,
+help articles, photos and files, and look as the website widget.
+Conversations carry on between launches. Needs
+[`react-native-webview`](https://github.com/react-native-webview/react-native-webview)
+(`npx expo install react-native-webview` in Expo).
+
+1. In Live Chat › Mobile apps, add the app's iOS bundle ID and Android
+   package name (`com.example.shop`). Each counts as one site of your plan.
+2. Render `LiveChat` full screen:
+
+```tsx
+import { Modal } from 'react-native';
+import { LiveChat } from '@hibira-io/react-native/live-chat';
+
+<Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+  <LiveChat
+    workspace="ws_..."
+    appId="com.example.shop"
+    screen="orders"
+    onClose={() => setOpen(false)}
+    onEvent={(e) => e.type === 'message' && console.log(e.name, e.text)}
+  />
+</Modal>
+```
+
+Options: `user` (`{ id, hash, name, email }` for a signed-in user; `hash` is
+HMAC-SHA256 of the ID with the workspace's identity secret, made on your
+server), `name` and `email` for a guest, `screen` (the team sees
+`app://<app ID>/<screen>`), `topic: 'sales'`, `language`, `color`. Links in
+messages open in the browser. Guide:
+[hibira.io/guides/live-chat-mobile](https://hibira.io/guides/live-chat-mobile).
+
+中文摘要：`LiveChat` 元件在 App 內以全螢幕顯示 Hibira Live Chat（需要 react-native-webview）。先在 Live Chat › Mobile apps 加入 App 的 bundle ID / package name，每個算方案裡的一個網站；已登入使用者可帶 `user`，hash 由你的伺服器產生。
+
 ## Chat UI kit
 
 `@hibira-io/react-native/chat-ui` puts ready-made chat screens on top of the

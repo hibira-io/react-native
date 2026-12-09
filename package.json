@@ -1,7 +1,7 @@
 {
   "name": "@hibira-io/react-native",
   "version": "0.4.0",
-  "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications through Hibira Push, the Hibira Chat API, ready-made chat screens (UI kit) and Hibira waiting rooms",
+  "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications through Hibira Push, the Hibira Chat API, ready-made chat screens (UI kit), Hibira waiting rooms and Hibira Live Chat inside the app",
   "keywords": [
     "react-native",
     "expo",
@@ -22,7 +22,10 @@
     "hibira",
     "chat-ui",
     "ui-kit",
-    "chat-ui-kit"
+    "chat-ui-kit",
+    "live-chat",
+    "customer-support",
+    "helpdesk"
   ],
   "homepage": "https://hibira.io",
   "bugs": {
@@ -71,6 +74,10 @@
       "types": "./chat-ui.d.ts",
       "default": "./chat-ui.js"
     },
+    "./live-chat": {
+      "types": "./live-chat.d.ts",
+      "default": "./live-chat.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -98,13 +105,17 @@
     "expo-notifications": ">=0.20",
     "pusher-js": ">=8",
     "react": ">=17",
-    "react-native": ">=0.70"
+    "react-native": ">=0.70",
+    "react-native-webview": ">=13"
   },
   "peerDependenciesMeta": {
     "@react-native-async-storage/async-storage": {
       "optional": true
     },
     "expo-notifications": {
+      "optional": true
+    },
+    "react-native-webview": {
       "optional": true
     }
   },
