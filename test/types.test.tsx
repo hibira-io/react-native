@@ -87,6 +87,15 @@ function CallScreen({ session, pusher }: { session: CallSession; pusher: unknown
 }
 void callTypes;
 void CallScreen;
+import { createWaitingRoom, useWaitingRoom, waitingRoomHeaders } from '../waiting-room.js';
+export function WaitingRoomTypes() {
+  const wr = useWaitingRoom({ key: 'k', room: 'drop', code: 'PRESS2026' });
+  const headers: Record<string, string> = wr.phase === 'turn' ? wr.headers : waitingRoomHeaders('drop', null);
+  const store = createWaitingRoom({ key: 'k', room: 'drop' });
+  const pos: number = store.getState().position;
+  return [headers, pos];
+}
+
 // Chat UI kit.
 import { ChatUIProvider, ConversationList, ConversationView, darkTheme, chatUIStrings, type ChatTheme } from '@hibira-io/react-native/chat-ui';
 

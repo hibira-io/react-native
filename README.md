@@ -353,6 +353,42 @@ counted per participant.
 
 中文摘要：`@hibira-io/react-native/calls` 讓對話直接通話（語音或視訊，最多 8 人），搭配 react-native-webrtc。`startCall` 發起、`joinCall` 加入、`useIncomingCall` 取得別人打來的電話、`useCall` 取得參與者與對方的影音串流；媒體伺服器由 Hibira 負責，App 需先在 Chat API 設定開啟通話。每個方案每月含一定的通話分鐘數（以每位參與者計）。
 
+## Waiting room
+
+Queue inside the app before calling an API that a
+[Hibira waiting room](https://hibira.io/guides/waiting-room) protects (a
+ticket drop, a launch). When it's the app's turn you get a pass; send it as
+the room's cookie and every Hibira waiting room gate lets the request
+through (the edge templates and the framework middlewares read
+`hibira_wr_<room>`).
+
+```tsx
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useWaitingRoom } from '@hibira-io/react-native/waiting-room';
+
+function Drop() {
+  const wr = useWaitingRoom({ key: 'APP_KEY', room: 'presale', storage: AsyncStorage });
+  if (wr.phase === 'waiting') return <Text>{wr.position} in line, about {Math.ceil(wr.etaMinutes ?? 0)} min</Text>;
+  if (wr.phase === 'closed') return <Text>Sold out</Text>;
+  if (wr.phase !== 'turn') return <ActivityIndicator />;
+  return <Checkout onBuy={() => fetch('https://api.example.com/drop/buy', { method: 'POST', headers: wr.headers })} />;
+}
+```
+
+`phase` is `joining`, `waiting`, `draw` (a start-time draw hasn't dealt
+places yet), `turn`, `closed` or `error` (`wr.error.code`). With
+`storage`, the app keeps its place after a restart. Outside React,
+`createWaitingRoom(options)` returns a store with `subscribe`, `getState`
+and `leave`.
+
+**Access codes.** Pass `code` (a shared code or an invite your server
+signed with `signInvite` from `@hibira-io/waiting-room/server`) to skip the
+line or to join an invite-only room. A code that skips the line goes
+straight to `turn` with `priority: true`. In an invite-only room a refused
+code ends in `error` with `code_required`, `bad_code`, `code_expired` or
+`code_used_up`. For one-place-per-customer rooms, pass the `user` token your
+server signs.
+
 ## Chat UI kit
 
 `@hibira-io/react-native/chat-ui` puts ready-made chat screens on top of the
@@ -450,3 +486,5 @@ secrets are set:
 ## Licence
 
 MIT
+
+等候室（`@hibira-io/react-native/waiting-room`）：App 內排隊，輪到時拿到 pass，用 `wr.headers`（`hibira_wr_<room>` cookie）呼叫受保護的 API，所有 Hibira 等候室閘道都認得。可帶 `code`（存取碼或伺服器簽的邀請）直接入場或加入僅限受邀的隊伍，`storage` 傳 AsyncStorage 可在重開 App 後保留位置。
