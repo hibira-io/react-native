@@ -18,6 +18,8 @@ export interface ChatConversation {
   updated_at: string;
   /** In conversation lists: messages after the user's read_seq that are not system messages. */
   unread?: number;
+  /** With include: 'last_message' (or a list store with previews): the newest message the user may see. */
+  last_message?: ChatMessage;
 }
 
 export interface ChatAttachment {
@@ -93,7 +95,7 @@ export interface ChatClient {
   /** The token's user (sub), once a token is known. */
   user(): string;
   currentUser(): Promise<string>;
-  conversations(options?: { limit?: number; before?: string } & Opts): Promise<{ conversations: ChatConversation[]; next: string }>;
+  conversations(options?: { limit?: number; before?: string; include?: 'last_message' | 'last_message'[] } & Opts): Promise<{ conversations: ChatConversation[]; next: string }>;
   conversation(id: string, options?: Opts): Promise<ChatConversation>;
   messages(id: string, options?: { after?: number; last?: number; limit?: number } & Opts): Promise<{ messages: ChatMessage[]; last_seq: number }>;
   search(id: string, q: string, options?: { before?: number | string; limit?: number } & Opts): Promise<{ messages: ChatMessage[]; next: string }>;
@@ -180,7 +182,7 @@ export interface ConversationListStore {
 }
 
 export function createConversationStore(client: ChatClient, id: string, options?: { pageSize?: number }): ConversationStore;
-export function createConversationListStore(client: ChatClient, options?: { pageSize?: number }): ConversationListStore;
+export function createConversationListStore(client: ChatClient, options?: { pageSize?: number; previews?: boolean }): ConversationListStore;
 
 export function useChatClient(options: Omit<ChatClientOptions, 'pusher'>): ChatClient;
 export function useChatConversation(
@@ -190,5 +192,5 @@ export function useChatConversation(
 ): Omit<ConversationStore, 'get' | 'subscribe' | 'start' | 'stop'> & Omit<ConversationState, 'typing'> & { typingUsers: string[] };
 export function useChatConversations(
   client: ChatClient,
-  options?: { pageSize?: number },
+  options?: { pageSize?: number; previews?: boolean },
 ): Omit<ConversationListStore, 'get' | 'subscribe' | 'start' | 'stop'> & ConversationListState;

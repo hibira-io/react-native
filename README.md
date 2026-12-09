@@ -18,6 +18,8 @@ Pusher-compatible server, plus push notifications through Hibira Push.
 - **Push notifications**: registers the device's FCM / APNs token with Hibira
   Push (Beams-compatible) from `expo-notifications`, or from any other source
   of the native token. Interests, users and token refresh included.
+- **Chat**: a client for the Hibira Chat API and a ready-made chat UI kit
+  (conversation list, conversation view, composer), themable, 7 languages.
 - Plain ESM with TypeScript types. Expo SDK 50+ and bare React Native 0.70+.
 
 ## Install
@@ -304,6 +306,73 @@ from others arrive translated a moment later; `messageText(m, 'ja')` picks
 the translation (translation needs a Chat add-on on the hosted service).
 
 中文摘要：`@hibira-io/react-native/chat` 是 Hibira Chat API 的 React Native 用戶端。`useChatClient` 用 provider 的連線收 `chat.*` 即時事件（使用者需先 `pusher.signin()`），`useChatConversation` 提供單一對話的訊息、往前翻頁、輸入中、已讀與翻譯，重連後自動補齊；`useChatConversations` 提供含未讀數的對話列表。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點；建立對話、加成員仍由你的後端呼叫。
+
+## Chat UI kit
+
+`@hibira-io/react-native/chat-ui` puts ready-made chat screens on top of the
+client above, built only from React Native's own components (no extra
+native modules, works in Expo Go):
+
+- **`ConversationList`**: the user's conversations, latest first, with
+  avatar, title, last-message preview, time and unread badge; live, with
+  pull to refresh and paging.
+- **`ConversationView`**: one conversation, ready to drop into a screen:
+  message bubbles grouped by sender, day separators, older messages as the
+  user scrolls up, "Seen" under your last read message, typing indicator,
+  reaction chips, images and files, edited/deleted states, and a
+  long-press menu to react, copy, edit, delete, translate or report.
+- **`Composer`**, **`TypingIndicator`**, **`Avatar`** on their own for
+  custom layouts.
+- **Themes and languages**: `lightTheme` / `darkTheme` or your own colours,
+  built-in strings in English, 繁體中文, 简体中文, 日本語, 한국어, ไทย and
+  Tiếng Việt, each overridable.
+
+Using an AI coding assistant? Add the [Hibira MCP server](https://hibira.io/mcp-server)
+and ask: *"Add a chat tab with Hibira's React Native chat UI kit, with a
+user-token endpoint on my server."* It sets up the app and reads the
+integration guide for you.
+
+```jsx
+import { ChatUIProvider, ConversationList, ConversationView, darkTheme } from '@hibira-io/react-native/chat-ui';
+import { useChatClient } from '@hibira-io/react-native/chat';
+import * as ImagePicker from 'expo-image-picker';
+import * as Clipboard from 'expo-clipboard';
+
+function ChatTab({ navigation }) {
+  const chat = useChatClient({ appId: 'YOUR_APP_ID', tokenUrl: 'https://api.example.com/chat-token' });
+  const scheme = useColorScheme();
+  return (
+    <ChatUIProvider theme={scheme === 'dark' ? darkTheme : undefined} locale="zh-TW" displayName={(id) => users[id]?.name ?? id}>
+      <ConversationList client={chat} onSelect={(c) => navigation.navigate('Room', { id: c.id })} />
+    </ChatUIProvider>
+  );
+}
+
+function Room({ route }) {
+  const chat = useChatClient({ appId: 'YOUR_APP_ID', tokenUrl: 'https://api.example.com/chat-token' });
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ConversationView
+        client={chat}
+        conversationId={route.params.id}
+        onCopy={Clipboard.setStringAsync}
+        onPickAttachment={async () => {
+          const r = await ImagePicker.launchImageLibraryAsync();
+          return r.canceled ? null : { uri: r.assets[0].uri, name: r.assets[0].fileName, type: r.assets[0].mimeType };
+        }}
+      />
+    </KeyboardAvoidingView>
+  );
+}
+```
+
+Pass `theme={{ accent: '#e5484d', radius: 12 }}` to restyle, `strings={{ placeholder: 'Ask us anything' }}`
+to reword, and `avatarUrl={(id) => users[id]?.photo}` for pictures. The list asks the
+server for each conversation's last message (`include=last_message`); set
+`previews={false}` to skip it. Every piece is exported, so you can keep the
+list and write your own bubbles, or the other way round.
+
+中文摘要：`@hibira-io/react-native/chat-ui` 是現成的聊天畫面元件：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、長按選單可回應／複製／編輯／刪除／翻譯／檢舉）。只用 React Native 內建元件，Expo Go 可用；支援淺色／深色主題與 7 種語言字串，皆可自訂。
 
 ## Example
 

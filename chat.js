@@ -136,7 +136,8 @@ export function createChatClient(options = {}) {
     user: () => (token ? tokenUser(token) : ''),
     /** Fetches the token if needed and returns its user. */
     currentUser: () => currentToken(false).then(tokenUser),
-    conversations: ({ limit, before, signal } = {}) => call('GET', '/conversations', { query: { limit, before }, signal }),
+    conversations: ({ limit, before, include, signal } = {}) =>
+      call('GET', '/conversations', { query: { limit, before, include: Array.isArray(include) ? include.join(',') : include }, signal }),
     conversation: (id, { signal } = {}) => call('GET', conv(id), { signal }).then((d) => d.conversation),
     messages: (id, { after, last, limit, signal } = {}) =>
       call('GET', `${conv(id)}/messages`, { query: { after, last, limit }, signal }),
@@ -448,7 +449,8 @@ export function createConversationStore(client, id, { pageSize = 50 } = {}) {
  * top and count as unread, reads clear the count, and conversations come
  * and go as the user joins, leaves or they are deleted.
  */
-export function createConversationListStore(client, { pageSize = 30 } = {}) {
+export function createConversationListStore(client, { pageSize = 30, previews = false } = {}) {
+  const include = previews ? 'last_message' : undefined;
   let state = { conversations: [], loading: true, loadingMore: false, hasMore: false, unread: 0, error: null };
   const subscribers = new Set();
   let next = '';
@@ -464,7 +466,7 @@ export function createConversationListStore(client, { pageSize = 30 } = {}) {
 
   async function refresh() {
     try {
-      const page = await client.conversations({ limit: pageSize });
+      const page = await client.conversations({ limit: pageSize, include });
       next = page.next ?? '';
       set({ conversations: page.conversations ?? [], loading: false, error: null });
     } catch (err) {
@@ -481,7 +483,12 @@ export function createConversationListStore(client, { pageSize = 30 } = {}) {
       const m = d.message ?? {};
       const unread = m.sender === me ? 0 : (c.unread ?? 0) + (m.kind === 'system' ? 0 : 1);
       const moved = { ...c, last_seq: Math.max(c.last_seq ?? 0, m.seq ?? 0), updated_at: m.created_at ?? c.updated_at, unread };
+      if (previews && (m.seq ?? 0) >= (c.last_message?.seq ?? 0)) moved.last_message = m;
       set({ conversations: [moved, ...list.filter((x) => x.id !== c.id)] });
+    } else if (event === 'chat.message_updated') {
+      const m = d.message ?? {};
+      if (!previews || !list.some((c) => c.id === d.conversation_id && c.last_message?.seq === m.seq)) return;
+      set({ conversations: list.map((c) => (c.id === d.conversation_id ? { ...c, last_message: m } : c)) });
     } else if (event === 'chat.read') {
       if (d.user_id !== me) return;
       set({
@@ -490,6 +497,7 @@ export function createConversationListStore(client, { pageSize = 30 } = {}) {
     } else if (event === 'chat.conversation') {
       const old = list.find((x) => x.id === d.conversation.id);
       const updated = { ...d.conversation, unread: old?.unread ?? 0 };
+      if (old?.last_message) updated.last_message = old.last_message;
       set({ conversations: old ? list.map((c) => (c.id === updated.id ? updated : c)) : [updated, ...list] });
     } else if (event === 'chat.left' || event === 'chat.deleted') {
       set({ conversations: list.filter((c) => c.id !== d.conversation_id) });
@@ -518,7 +526,7 @@ export function createConversationListStore(client, { pageSize = 30 } = {}) {
       if (!next || state.loadingMore) return;
       set({ loadingMore: true });
       try {
-        const page = await client.conversations({ limit: pageSize, before: next });
+        const page = await client.conversations({ limit: pageSize, before: next, include });
         next = page.next ?? '';
         const have = new Set(state.conversations.map((c) => c.id));
         set({ conversations: [...state.conversations, ...(page.conversations ?? []).filter((c) => !have.has(c.id))], loadingMore: false });
@@ -567,7 +575,7 @@ export function useChatConversation(client, id, { pageSize = 50 } = {}) {
 }
 
 /** The user's conversations, live: { conversations, unread, loadMore, refresh, ... }. */
-export function useChatConversations(client, { pageSize = 30 } = {}) {
-  const store = useMemo(() => createConversationListStore(client, { pageSize }), [client, pageSize]);
+export function useChatConversations(client, { pageSize = 30, previews = false } = {}) {
+  const store = useMemo(() => createConversationListStore(client, { pageSize, previews }), [client, pageSize, previews]);
   return useStore(store);
 }
