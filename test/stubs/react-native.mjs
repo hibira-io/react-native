@@ -16,3 +16,16 @@ export const AppState = {
     return listeners.size;
   },
 };
+
+// Host components for the chat UI kit: react-test-renderer renders them by name.
+const host = (name) => name;
+export const View = host('View');
+export const Text = host('Text');
+export const TextInput = host('TextInput');
+export const Pressable = host('Pressable');
+export const Image = host('Image');
+export const FlatList = host('FlatList');
+export const Modal = host('Modal');
+export const ActivityIndicator = host('ActivityIndicator');
+export const Linking = { opened: [], openURL(url) { Linking.opened.push(url); return Promise.resolve(); } };
+export const StyleSheet = { create: (s) => s, hairlineWidth: 1 };

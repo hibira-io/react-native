@@ -7,6 +7,15 @@
   `useCall`, `useIncomingCall` and `onCallEvents`. The chat client gains the
   call routes (`startCall`, `activeCall`, `joinCall`, `declineCall`,
   `leaveCall`, ...), and `chat.call` joins `CHAT_EVENTS`.
+- `@hibira-io/react-native/chat-ui`: a ready-made chat UI kit on top of the
+  chat client. `ConversationList` (previews, times, unread badges) and
+  `ConversationView` (grouped bubbles, day separators, history paging, Seen,
+  typing, reactions, images and files, edit/delete/translate/report from a
+  long press), plus `Composer`, `TypingIndicator` and `Avatar`. Light and
+  dark themes, strings in 7 languages. React Native components only.
+- `@hibira-io/react-native/chat`: `conversations({ include: 'last_message' })`
+  and `previews: true` on the list store / `useChatConversations` keep each
+  conversation's last message live (needs the server's `include=last_message`).
 
 ## 0.3.0
 

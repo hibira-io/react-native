@@ -1,0 +1,644 @@
+/**
+ * Ready-made chat screens for the Hibira Chat API on React Native and Expo:
+ * a conversation list and a conversation view (messages, composer, typing,
+ * read receipts, reactions, edits, attachments, translations), built only
+ * on React Native's own components and themable.
+ *
+ *   import { ChatUIProvider, ConversationList, ConversationView } from '@hibira-io/react-native/chat-ui';
+ */
+import { createContext, createElement as h, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { messageText, useChatConversation, useChatConversations } from './chat.js';
+import { CHAT_UI_STRINGS } from './chat-ui-strings.js';
+
+export { CHAT_UI_STRINGS };
+
+/** The default light theme. */
+export const lightTheme = {
+  dark: false,
+  accent: '#2f6fed',
+  onAccent: '#ffffff',
+  background: '#ffffff',
+  surface: '#f2f3f5',
+  text: '#16181d',
+  mutedText: '#6b7280',
+  border: '#e5e7eb',
+  ownBubble: '#2f6fed',
+  ownBubbleText: '#ffffff',
+  otherBubble: '#f2f3f5',
+  otherBubbleText: '#16181d',
+  danger: '#d93036',
+  radius: 18,
+  fontSize: 16,
+};
+
+/** The default dark theme. */
+export const darkTheme = {
+  ...lightTheme,
+  dark: true,
+  accent: '#5b8cff',
+  background: '#0f1115',
+  surface: '#1c1f26',
+  text: '#f3f4f6',
+  mutedText: '#9ca3af',
+  border: '#2a2e37',
+  ownBubble: '#3a6ff0',
+  otherBubble: '#1c1f26',
+  otherBubbleText: '#f3f4f6',
+  danger: '#ff6369',
+};
+
+/** The reactions offered on a long press, in order. */
+export const DEFAULT_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+/** Picks the built-in strings closest to a BCP 47 tag (en when none fits). */
+export function chatUIStrings(locale) {
+  const tag = String(locale ?? 'en');
+  if (CHAT_UI_STRINGS[tag]) return CHAT_UI_STRINGS[tag];
+  const lower = tag.toLowerCase();
+  if (lower.startsWith('zh')) {
+    return /hant|tw|hk|mo/.test(lower) ? CHAT_UI_STRINGS['zh-TW'] : CHAT_UI_STRINGS['zh-CN'];
+  }
+  return CHAT_UI_STRINGS[lower.split(/[-_]/)[0]] ?? CHAT_UI_STRINGS.en;
+}
+
+const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+
+const Ctx = createContext(null);
+
+/**
+ * Theme, strings and how users are shown, for every chat component inside.
+ * displayName(userId) and avatarUrl(userId) come from your own user data.
+ */
+export function ChatUIProvider({ theme, locale, strings, displayName, avatarUrl, children }) {
+  const value = useMemo(
+    () => ({
+      theme: { ...lightTheme, ...theme },
+      strings: { ...chatUIStrings(locale), ...strings },
+      locale,
+      displayName: displayName ?? ((id) => id),
+      avatarUrl: avatarUrl ?? (() => null),
+    }),
+    [theme, locale, strings, displayName, avatarUrl],
+  );
+  return h(Ctx.Provider, { value }, children);
+}
+
+/** The provider's theme, strings and user helpers (defaults without one). */
+export function useChatUI() {
+  return (
+    useContext(Ctx) ?? {
+      theme: lightTheme,
+      strings: CHAT_UI_STRINGS.en,
+      locale: 'en',
+      displayName: (id) => id,
+      avatarUrl: () => null,
+    }
+  );
+}
+
+const AVATAR_COLORS = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0090ff', '#6e56cf', '#d6409f'];
+
+function hash(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(n);
+}
+
+/** Up to two initials of a name. */
+export function initials(name) {
+  const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '?';
+  const chars = (w) => Array.from(w);
+  if (words.length === 1) return chars(words[0]).slice(0, 2).join('').toUpperCase();
+  return (chars(words[0])[0] + chars(words[words.length - 1])[0]).toUpperCase();
+}
+
+/** A user's picture, or their initials on a colour picked from their ID. */
+export function Avatar({ userId, name, size = 36 }) {
+  const { displayName, avatarUrl } = useChatUI();
+  const uri = userId ? avatarUrl(userId) : null;
+  const shape = { width: size, height: size, borderRadius: size / 2 };
+  if (uri) return h(Image, { source: { uri }, style: shape, accessibilityIgnoresInvertColors: true });
+  const label = name ?? (userId ? displayName(userId) : '');
+  return h(
+    View,
+    { style: [shape, styles.center, { backgroundColor: AVATAR_COLORS[hash(userId ?? label) % AVATAR_COLORS.length] }] },
+    h(Text, { style: { color: '#fff', fontWeight: '600', fontSize: size * 0.4 } }, initials(label)),
+  );
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** "14:05" today, "Yesterday", or a short date. */
+export function formatListTime(iso, strings, now = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  if (dayKey(d) === dayKey(now)) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (dayKey(d) === dayKey(y)) return strings.yesterday;
+  return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}/${d.getDate()}` : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function formatDay(iso, strings, now = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  if (dayKey(d) === dayKey(now)) return strings.today;
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (dayKey(d) === dayKey(y)) return strings.yesterday;
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+const clock = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/** The one-line preview of a message in a conversation list. */
+export function previewText(message, { strings, displayName, me, language } = {}) {
+  const s = strings ?? CHAT_UI_STRINGS.en;
+  if (!message) return '';
+  if (message.deleted_at) return s.deleted;
+  let text = messageText(message, language).replace(/\s+/g, ' ').trim();
+  if (!text && message.attachments?.length) text = `📎 ${message.attachments[0].name || s.attachment}`;
+  if (message.kind === 'system' || !message.sender) return text;
+  const who = message.sender === me ? s.you : (message.name ?? displayName?.(message.sender) ?? message.sender);
+  return `${who}: ${text}`;
+}
+
+/** The title of a conversation: its name, or the other members' names. */
+export function conversationTitle(conversation, { me, displayName } = {}) {
+  if (conversation?.name) return conversation.name;
+  const others = (conversation?.members ?? []).map((m) => m.user_id).filter((id) => id !== me);
+  return others.map((id) => displayName?.(id) ?? id).join(', ') || conversation?.id || '';
+}
+
+/**
+ * The user's conversations, latest first, with a preview line, time and
+ * unread count. Live: new messages move a conversation to the top.
+ */
+export function ConversationList({ client, onSelect, title, previews = true, pageSize, ListHeaderComponent, style }) {
+  const ui = useChatUI();
+  const { theme: t, strings: s } = ui;
+  const list = useChatConversations(client, { pageSize, previews });
+  const me = client.user();
+  const renderItem = useCallback(
+    ({ item: c }) => {
+      const name = title ? title(c) : conversationTitle(c, { me, displayName: ui.displayName });
+      const others = c.members?.filter((m) => m.user_id !== me) ?? [];
+      const unread = c.unread ?? 0;
+      return h(
+        Pressable,
+        {
+          onPress: () => onSelect?.(c),
+          accessibilityRole: 'button',
+          accessibilityLabel: unread ? `${name}, ${unread}` : name,
+          style: ({ pressed }) => [styles.row, { backgroundColor: pressed ? t.surface : t.background, borderBottomColor: t.border }],
+          testID: `conversation-${c.id}`,
+        },
+        h(Avatar, { userId: others.length === 1 ? others[0].user_id : c.id, name: others.length === 1 ? undefined : name, size: 48 }),
+        h(
+          View,
+          { style: styles.rowBody },
+          h(
+            View,
+            { style: styles.rowTop },
+            h(Text, { style: [styles.rowTitle, { color: t.text, fontWeight: unread ? '700' : '600' }], numberOfLines: 1 }, name),
+            h(Text, { style: [styles.small, { color: unread ? t.accent : t.mutedText }] }, formatListTime(c.last_message?.created_at ?? c.updated_at, s)),
+          ),
+          h(
+            View,
+            { style: styles.rowTop },
+            h(
+              Text,
+              { style: [styles.preview, { color: unread ? t.text : t.mutedText }], numberOfLines: 1 },
+              previewText(c.last_message, { strings: s, displayName: ui.displayName, me, language: ui.locale }),
+            ),
+            unread
+              ? h(View, { style: [styles.badge, { backgroundColor: t.accent }] }, h(Text, { style: [styles.badgeText, { color: t.onAccent }] }, unread > 99 ? '99+' : String(unread)))
+              : null,
+          ),
+        ),
+      );
+    },
+    [t, s, ui, me, onSelect, title],
+  );
+  if (list.loading && !list.conversations.length) return h(Center, { theme: t }, h(ActivityIndicator, { color: t.accent }));
+  return h(FlatList, {
+    style: [{ flex: 1, backgroundColor: t.background }, style],
+    data: list.conversations,
+    keyExtractor: (c) => c.id,
+    renderItem,
+    ListHeaderComponent,
+    ListEmptyComponent: h(Center, { theme: t }, h(Text, { style: { color: t.mutedText } }, s.noConversations)),
+    onEndReached: () => list.hasMore && list.loadMore(),
+    onEndReachedThreshold: 0.5,
+    refreshing: false,
+    onRefresh: () => list.refresh(),
+    ListFooterComponent: list.loadingMore ? h(ActivityIndicator, { style: { margin: 16 }, color: t.accent }) : null,
+  });
+}
+
+function Center({ theme, children }) {
+  return h(View, { style: [styles.center, { flex: 1, padding: 24, backgroundColor: theme.background }] }, children);
+}
+
+/**
+ * Turns loaded messages into the rows of an inverted list: newest first,
+ * with day separators, and each message marked as the first or last of a
+ * run by the same sender.
+ */
+export function messageRows(messages, { strings, gapMinutes = 5 } = {}) {
+  const rows = [];
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    const prev = messages[i - 1];
+    const next = messages[i + 1];
+    const t = Date.parse(m.created_at);
+    const newDay = !prev || dayKey(new Date(prev.created_at)) !== dayKey(new Date(m.created_at));
+    if (newDay && !Number.isNaN(t)) rows.push({ key: `day-${m.seq}`, type: 'day', label: formatDay(m.created_at, strings ?? CHAT_UI_STRINGS.en) });
+    const joins = (a, b) =>
+      a && b && a.sender && a.sender === b.sender && a.kind !== 'system' && b.kind !== 'system' &&
+      Math.abs(Date.parse(b.created_at) - Date.parse(a.created_at)) < gapMinutes * 60000 &&
+      dayKey(new Date(a.created_at)) === dayKey(new Date(b.created_at));
+    rows.push({ key: `m-${m.seq}`, type: m.kind === 'system' ? 'system' : 'message', message: m, first: !joins(prev, m), last: !joins(m, next) });
+  }
+  return rows.reverse();
+}
+
+function Bubble({ message: m, mine, first, last, seen, onLongPress, onReact, onOpenAttachment, me, language, showName }) {
+  const { theme: t, strings: s, displayName } = useChatUI();
+  const deleted = !!m.deleted_at;
+  const bg = mine ? t.ownBubble : t.otherBubble;
+  const fg = mine ? t.ownBubbleText : t.otherBubbleText;
+  const text = deleted ? s.deleted : messageText(m, language);
+  const translated = !deleted && language && m.translations?.[language] && m.language !== language;
+  const r = t.radius;
+  const corners = mine
+    ? { borderTopRightRadius: first ? r : 6, borderBottomRightRadius: last ? r : 6 }
+    : { borderTopLeftRadius: first ? r : 6, borderBottomLeftRadius: last ? r : 6 };
+  const reactions = Object.entries(m.reactions ?? {}).filter(([, users]) => users.length);
+  return h(
+    View,
+    { style: [styles.msgRow, { justifyContent: mine ? 'flex-end' : 'flex-start', marginTop: first ? 8 : 2 }] },
+    !mine ? h(View, { style: { width: 32, marginRight: 8, justifyContent: 'flex-end' } }, last ? h(Avatar, { userId: m.sender, name: m.name, size: 32 }) : null) : null,
+    h(
+      View,
+      { style: { maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' } },
+      showName && first && !mine ? h(Text, { style: [styles.small, { color: t.mutedText, marginBottom: 2, marginLeft: 4 }] }, m.name ?? displayName(m.sender)) : null,
+      h(
+        Pressable,
+        {
+          onLongPress: deleted ? undefined : onLongPress,
+          delayLongPress: 300,
+          accessibilityHint: deleted ? undefined : s.react,
+          testID: `message-${m.seq}`,
+          style: [styles.bubble, { backgroundColor: bg, borderRadius: r }, corners, deleted && { backgroundColor: 'transparent', borderWidth: 1, borderColor: t.border }],
+        },
+        ...(m.attachments ?? []).map((a) =>
+          a.content_type?.startsWith('image/') && a.url
+            ? h(
+                Pressable,
+                { key: a.id, onPress: () => (onOpenAttachment ? onOpenAttachment(a) : Linking.openURL(a.url)) },
+                h(Image, { source: { uri: a.url }, style: styles.image, resizeMode: 'cover', accessibilityLabel: a.name }),
+              )
+            : h(
+                Pressable,
+                { key: a.id, onPress: () => (onOpenAttachment ? onOpenAttachment(a) : a.url && Linking.openURL(a.url)), style: [styles.file, { borderColor: mine ? 'rgba(255,255,255,0.35)' : t.border }] },
+                h(Text, { style: { color: fg, fontSize: 14 }, numberOfLines: 1 }, `📎 ${a.name}`),
+              ),
+        ),
+        text ? h(Text, { style: { color: deleted ? t.mutedText : fg, fontSize: t.fontSize, fontStyle: deleted ? 'italic' : 'normal' }, selectable: !deleted }, text) : null,
+        h(
+          Text,
+          { style: [styles.meta, { color: deleted ? t.mutedText : mine ? 'rgba(255,255,255,0.75)' : t.mutedText }] },
+          [translated ? `${s.translate} · ` : '', m.edited_at && !deleted ? `${s.edited} · ` : '', clock(m.created_at)].join(''),
+        ),
+      ),
+      reactions.length
+        ? h(
+            View,
+            { style: [styles.reactions, { justifyContent: mine ? 'flex-end' : 'flex-start' }] },
+            ...reactions.map(([emoji, users]) =>
+              h(
+                Pressable,
+                {
+                  key: emoji,
+                  onPress: () => onReact(emoji),
+                  accessibilityRole: 'button',
+                  accessibilityLabel: `${emoji} ${users.length}`,
+                  style: [styles.chip, { backgroundColor: users.includes(me) ? t.accent + '22' : t.surface, borderColor: users.includes(me) ? t.accent : t.border }],
+                },
+                h(Text, { style: { fontSize: 13, color: t.text } }, `${emoji} ${users.length}`),
+              ),
+            ),
+          )
+        : null,
+      seen ? h(Text, { style: [styles.small, { color: t.mutedText, marginTop: 2 }] }, s.seen) : null,
+    ),
+  );
+}
+
+function ActionSheet({ visible, onClose, reactions, onReact, actions }) {
+  const { theme: t, strings: s } = useChatUI();
+  return h(
+    Modal,
+    { visible, transparent: true, animationType: 'fade', onRequestClose: onClose },
+    h(
+      Pressable,
+      { style: styles.backdrop, onPress: onClose, accessibilityLabel: s.cancel },
+      h(
+        Pressable,
+        { style: [styles.sheet, { backgroundColor: t.background }], onPress: () => {} },
+        h(
+          View,
+          { style: [styles.reactionPicker, { borderBottomColor: t.border }] },
+          ...reactions.map((e) =>
+            h(Pressable, { key: e, onPress: () => onReact(e), accessibilityRole: 'button', accessibilityLabel: `${s.react} ${e}`, style: styles.reactionButton }, h(Text, { style: { fontSize: 28 } }, e)),
+          ),
+        ),
+        ...actions.map((a) =>
+          h(
+            Pressable,
+            { key: a.label, onPress: a.onPress, accessibilityRole: 'button', style: ({ pressed }) => [styles.action, pressed && { backgroundColor: t.surface }] },
+            h(Text, { style: { fontSize: 16, color: a.danger ? t.danger : t.text } }, a.label),
+          ),
+        ),
+        h(
+          Pressable,
+          { onPress: onClose, accessibilityRole: 'button', style: [styles.action, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }] },
+          h(Text, { style: { fontSize: 16, color: t.mutedText, fontWeight: '600' } }, s.cancel),
+        ),
+      ),
+    ),
+  );
+}
+
+/** "Ann is typing…" for the members typing now. */
+export function TypingIndicator({ users }) {
+  const { theme: t, strings: s, displayName } = useChatUI();
+  if (!users?.length) return null;
+  const text = users.length === 1 ? fill(s.typingOne, { name: displayName(users[0]) }) : fill(s.typingMany, { count: users.length });
+  return h(Text, { style: [styles.small, { color: t.mutedText, paddingHorizontal: 16, paddingVertical: 4 }], accessibilityLiveRegion: 'polite' }, text);
+}
+
+/**
+ * The message box: grows with the text, tells the others the user is
+ * typing, and offers a file button when onPickAttachment is given.
+ */
+export function Composer({ onSend, onTyping, onPickAttachment, editing, onCancelEdit, disabled, placeholder }) {
+  const { theme: t, strings: s } = useChatUI();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (editing) setText(editing.text ?? '');
+  }, [editing]);
+  const submit = async () => {
+    const value = text.trim();
+    if (!value || busy) return;
+    setBusy(true);
+    try {
+      await onSend(value);
+      setText('');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const canSend = !!text.trim() && !busy && !disabled;
+  return h(
+    View,
+    { style: { backgroundColor: t.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border } },
+    editing
+      ? h(
+          View,
+          { style: [styles.editBar, { backgroundColor: t.surface }] },
+          h(Text, { style: [styles.small, { color: t.mutedText, flex: 1 }] }, s.editing),
+          h(Pressable, { onPress: () => { setText(''); onCancelEdit?.(); }, accessibilityRole: 'button', hitSlop: 8 }, h(Text, { style: [styles.small, { color: t.accent }] }, s.cancel)),
+        )
+      : null,
+    h(
+      View,
+      { style: styles.composer },
+      onPickAttachment && !editing
+        ? h(
+            Pressable,
+            { onPress: onPickAttachment, disabled: disabled || busy, accessibilityRole: 'button', accessibilityLabel: s.attach, style: [styles.roundButton, { backgroundColor: t.surface }], testID: 'chat-attach' },
+            h(Text, { style: { fontSize: 22, color: t.mutedText, lineHeight: 24 } }, '+'),
+          )
+        : null,
+      h(TextInput, {
+        value: text,
+        onChangeText: (v) => {
+          setText(v);
+          if (v && !editing) onTyping?.();
+        },
+        placeholder: placeholder ?? s.placeholder,
+        placeholderTextColor: t.mutedText,
+        editable: !disabled,
+        multiline: true,
+        style: [styles.input, { color: t.text, backgroundColor: t.surface, fontSize: t.fontSize }],
+        accessibilityLabel: placeholder ?? s.placeholder,
+        testID: 'chat-input',
+      }),
+      h(
+        Pressable,
+        { onPress: submit, disabled: !canSend, accessibilityRole: 'button', accessibilityLabel: editing ? s.save : s.send, style: [styles.roundButton, { backgroundColor: canSend ? t.accent : t.surface }], testID: 'chat-send' },
+        busy ? h(ActivityIndicator, { color: t.onAccent, size: 'small' }) : h(Text, { style: { fontSize: 18, fontWeight: '700', color: canSend ? t.onAccent : t.mutedText } }, editing ? '✓' : '↑'),
+      ),
+    ),
+  );
+}
+
+/**
+ * One conversation, ready to use: messages (older pages load as the user
+ * scrolls up), day separators, the composer, typing, "Seen", reactions,
+ * and a long-press menu to react, copy, edit, delete, translate or report.
+ *
+ * onPickAttachment: () => Promise<file | null>, with a file as
+ * client.upload() takes it (from expo-image-picker or a document picker).
+ * language: show messages translated into this BCP 47 language, and offer
+ * Translate.
+ */
+export function ConversationView({
+  client,
+  conversationId,
+  pageSize,
+  onPickAttachment,
+  onOpenAttachment,
+  onCopy,
+  reactions = DEFAULT_REACTIONS,
+  language,
+  showNames,
+  style,
+}) {
+  const { theme: t, strings: s } = useChatUI();
+  const chat = useChatConversation(client, conversationId, { pageSize });
+  const me = client.user();
+  const [menu, setMenu] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [notice, setNotice] = useState('');
+  const lastRead = useRef(0);
+  const rows = useMemo(() => messageRows(chat.messages, { strings: s }), [chat.messages, s]);
+  const group = showNames ?? (chat.conversation?.members?.length ?? 0) > 2;
+  // The newest message of mine that someone else has read.
+  const seenSeq = useMemo(() => {
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      const m = chat.messages[i];
+      if (m.sender === me && !m.deleted_at) return chat.readBy(m.seq).length ? m.seq : 0;
+    }
+    return 0;
+  }, [chat.messages, chat.reads, me]);
+
+  useEffect(() => {
+    const last = chat.messages[chat.messages.length - 1]?.seq ?? 0;
+    if (last > lastRead.current && !chat.loading) {
+      lastRead.current = last;
+      chat.markRead().catch(() => {});
+    }
+  }, [chat.messages, chat.loading]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(''), 3000);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  const send = async (text) => {
+    if (editing) {
+      await chat.edit(editing.seq, text);
+      setEditing(null);
+      return;
+    }
+    await chat.send(text);
+  };
+  const pick = onPickAttachment
+    ? async () => {
+        const file = await onPickAttachment();
+        if (!file) return;
+        const att = await client.upload(conversationId, file);
+        await chat.send({ attachments: [{ id: att.id, name: att.name, content_type: att.content_type }] });
+      }
+    : undefined;
+
+  const m = menu;
+  const close = () => setMenu(null);
+  const actions = m
+    ? [
+        onCopy && messageText(m) ? { label: s.copy, onPress: () => { onCopy(messageText(m)); close(); } } : null,
+        m.sender === me ? { label: s.edit, onPress: () => { setEditing(m); close(); } } : null,
+        language && m.language !== language && !m.translations?.[language]
+          ? { label: s.translate, onPress: () => { chat.translate(m.seq, language).catch(() => {}); close(); } }
+          : null,
+        m.sender !== me ? { label: s.report, onPress: () => { client.report(conversationId, m.seq).then(() => setNotice(s.reported), () => {}); close(); } } : null,
+        m.sender === me ? { label: s.delete, danger: true, onPress: () => { chat.remove(m.seq).catch(() => {}); close(); } } : null,
+      ].filter(Boolean)
+    : [];
+
+  const renderItem = ({ item: r }) => {
+    if (r.type === 'day') {
+      return h(View, { style: styles.day }, h(Text, { style: [styles.small, { color: t.mutedText, backgroundColor: t.surface, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' }] }, r.label));
+    }
+    if (r.type === 'system') {
+      return h(View, { style: styles.day }, h(Text, { style: [styles.small, { color: t.mutedText, textAlign: 'center', paddingHorizontal: 24 }] }, messageText(r.message, language)));
+    }
+    const mine = r.message.sender === me;
+    return h(Bubble, {
+      message: r.message,
+      mine,
+      first: r.first,
+      last: r.last,
+      seen: mine && r.message.seq === seenSeq,
+      me,
+      language,
+      showName: group,
+      onLongPress: () => setMenu(r.message),
+      onReact: (e) => chat.toggleReaction(r.message.seq, e).catch(() => {}),
+      onOpenAttachment,
+    });
+  };
+
+  if (chat.loading && !chat.messages.length) return h(Center, { theme: t }, h(ActivityIndicator, { color: t.accent }));
+  if (chat.error && !chat.messages.length && !chat.closed) {
+    return h(
+      Center,
+      { theme: t },
+      h(Text, { style: { color: t.mutedText, marginBottom: 12 } }, s.loadError),
+      h(Pressable, { onPress: () => chat.refresh(), accessibilityRole: 'button' }, h(Text, { style: { color: t.accent, fontWeight: '600' } }, s.retry)),
+    );
+  }
+  return h(
+    View,
+    { style: [{ flex: 1, backgroundColor: t.background }, style] },
+    h(FlatList, {
+      inverted: true,
+      data: rows,
+      keyExtractor: (r) => r.key,
+      renderItem,
+      contentContainerStyle: { paddingHorizontal: 12, paddingVertical: 8, flexGrow: rows.length ? undefined : 1 },
+      onEndReached: () => chat.hasOlder && chat.loadOlder(),
+      onEndReachedThreshold: 0.3,
+      ListFooterComponent: chat.loadingOlder ? h(ActivityIndicator, { style: { margin: 12 }, color: t.accent }) : null,
+      ListEmptyComponent: h(View, { style: [styles.center, { flex: 1, transform: [{ scaleY: -1 }] }] }, h(Text, { style: { color: t.mutedText } }, s.noMessages)),
+      keyboardShouldPersistTaps: 'handled',
+    }),
+    h(TypingIndicator, { users: chat.typingUsers }),
+    notice ? h(Text, { style: [styles.small, { color: t.mutedText, textAlign: 'center', padding: 6 }] }, notice) : null,
+    chat.closed
+      ? h(View, { style: [styles.closed, { borderTopColor: t.border }] }, h(Text, { style: { color: t.mutedText } }, s.closed))
+      : h(Composer, { onSend: send, onTyping: chat.typing, onPickAttachment: pick, editing, onCancelEdit: () => setEditing(null) }),
+    h(ActionSheet, {
+      visible: !!m,
+      onClose: close,
+      reactions,
+      onReact: (e) => {
+        chat.toggleReaction(m.seq, e).catch(() => {});
+        close();
+      },
+      actions,
+    }),
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowBody: { flex: 1, marginLeft: 12 },
+  rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowTitle: { flex: 1, fontSize: 16, marginRight: 8 },
+  preview: { flex: 1, fontSize: 14, marginTop: 2, marginRight: 8 },
+  small: { fontSize: 12 },
+  badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 12, fontWeight: '700' },
+  msgRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  bubble: { paddingHorizontal: 12, paddingVertical: 8 },
+  meta: { fontSize: 11, marginTop: 2, alignSelf: 'flex-end' },
+  image: { width: 220, height: 160, borderRadius: 12, marginBottom: 4 },
+  file: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 4 },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },
+  chip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginRight: 4, marginTop: 2 },
+  day: { alignItems: 'center', marginVertical: 10 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingBottom: 24 },
+  reactionPicker: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  reactionButton: { padding: 6 },
+  action: { paddingHorizontal: 20, paddingVertical: 14 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', padding: 8 },
+  input: { flex: 1, minHeight: 40, maxHeight: 120, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, marginHorizontal: 6 },
+  roundButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  editBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
+  closed: { padding: 16, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+});
