@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- `@hibira-io/react-native/calls`: voice and video calls in Chat API
+  conversations with react-native-webrtc: `startCall`, `joinCall`,
+  `useCall`, `useIncomingCall` and `onCallEvents`. The chat client gains the
+  call routes (`startCall`, `activeCall`, `joinCall`, `declineCall`,
+  `leaveCall`, ...), and `chat.call` joins `CHAT_EVENTS`.
+
 ## 0.3.0
 
 - `@hibira-io/react-native/push`: the default endpoint is now

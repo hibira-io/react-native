@@ -17,6 +17,7 @@ export const CHAT_EVENTS = Object.freeze([
   'chat.conversation',
   'chat.left',
   'chat.deleted',
+  'chat.call',
 ]);
 
 /** How long a typing indicator shows without another chat.typing. */
@@ -156,6 +157,20 @@ export function createChatClient(options = {}) {
     /** Translates one message into a BCP 47 language and keeps it on the message. */
     translate: (id, seq, language) =>
       call('POST', `${conv(id)}/messages/${seq}/translations`, { body: { language } }).then((d) => d.message),
+    /** Starts a call (or returns the one in progress): { call, created }. Join it with joinCall() from '@hibira-io/react-native/calls'. */
+    startCall: (id, { video = false, metadata } = {}) =>
+      call('POST', `${conv(id)}/calls`, { body: { video, ...(metadata ? { metadata } : {}) } }),
+    /** The conversation's call in progress, or null. */
+    activeCall: (id, { signal } = {}) => call('GET', `${conv(id)}/calls`, { signal }).then((d) => d.call),
+    joinCall: (id, callId) => call('POST', `${conv(id)}/calls/${encodeURIComponent(callId)}/join`, { body: {} }),
+    declineCall: (id, callId) => call('POST', `${conv(id)}/calls/${encodeURIComponent(callId)}/decline`, { body: {} }),
+    leaveCall: (id, callId) => call('POST', `${conv(id)}/calls/${encodeURIComponent(callId)}/leave`, { body: {} }),
+    callTracks: (id, callId, body) => call('POST', `${conv(id)}/calls/${encodeURIComponent(callId)}/tracks`, { body }),
+    closeCallTracks: (id, callId, body) => call('POST', `${conv(id)}/calls/${encodeURIComponent(callId)}/tracks/close`, { body }),
+    renegotiate: (id, callId, answer) =>
+      call('PUT', `${conv(id)}/calls/${encodeURIComponent(callId)}/renegotiate`, { body: { session_description: answer } }),
+    callState: (id, callId, state) => call('PUT', `${conv(id)}/calls/${encodeURIComponent(callId)}/state`, { body: state }),
+    callHeartbeat: (id, callId) => call('POST', `${conv(id)}/calls/${encodeURIComponent(callId)}/heartbeat`, { body: {} }),
     /** The user's settings: {user_id, language}. */
     me: () => call('GET', '/'),
     /** Sets the language messages are translated into for this user (null for none). */

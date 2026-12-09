@@ -1,6 +1,6 @@
 {
   "name": "@hibira-io/react-native",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications through Hibira Push, and the Hibira Chat API",
   "keywords": [
     "react-native",
@@ -17,7 +17,10 @@
     "chat",
     "chat-api",
     "messaging",
-    "hibira"
+    "hibira",
+    "webrtc",
+    "voice call",
+    "video call"
   ],
   "homepage": "https://hibira.io",
   "bugs": {
@@ -58,6 +61,10 @@
       "types": "./chat.d.ts",
       "default": "./chat.js"
     },
+    "./calls": {
+      "types": "./calls.d.ts",
+      "default": "./calls.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -85,13 +92,17 @@
     "expo-notifications": ">=0.20",
     "pusher-js": ">=8",
     "react": ">=17",
-    "react-native": ">=0.70"
+    "react-native": ">=0.70",
+    "react-native-webrtc": ">=118"
   },
   "peerDependenciesMeta": {
     "@react-native-async-storage/async-storage": {
       "optional": true
     },
     "expo-notifications": {
+      "optional": true
+    },
+    "react-native-webrtc": {
       "optional": true
     }
   },

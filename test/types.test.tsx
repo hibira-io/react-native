@@ -70,3 +70,20 @@ function ChatScreen() {
   return [messageText(first, 'ja'), room.typingUsers.join(','), list.unread.toFixed(), room.hasOlder];
 }
 void ChatScreen;
+
+import { joinCall, startCall, useCall, useIncomingCall, type CallSession } from '@hibira-io/react-native/calls';
+
+async function callTypes(pusher: unknown) {
+  const s: CallSession = await startCall(chat, 'trip', { video: true, pusher });
+  const again = await joinCall(chat, 'trip', s.callId, { rtc: { RTCPeerConnection: class {} } });
+  await again.setMuted(true);
+  const active = await chat.activeCall('trip');
+  return active?.participants.length ?? 0;
+}
+function CallScreen({ session, pusher }: { session: CallSession; pusher: unknown }) {
+  const view = useCall(session);
+  const ringing = useIncomingCall(pusher, 'bob');
+  return view.participants.length + (ringing ? 1 : 0) + view.remoteStreams.size;
+}
+void callTypes;
+void CallScreen;
