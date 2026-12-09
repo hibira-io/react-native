@@ -1,7 +1,7 @@
 {
   "name": "@hibira-io/react-native",
   "version": "0.4.0",
-  "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications through Hibira Push, the Hibira Chat API, ready-made chat screens (UI kit), Hibira waiting rooms and Hibira Live Chat inside the app",
+  "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications and in-app messages through Hibira Push, the Hibira Chat API, ready-made chat screens (UI kit), voice and video calls, Hibira waiting rooms and Hibira Live Chat inside the app",
   "keywords": [
     "react-native",
     "expo",
@@ -20,9 +20,13 @@
     "virtual-queue",
     "messaging",
     "hibira",
+    "webrtc",
+    "voice call",
+    "video call",
     "chat-ui",
     "ui-kit",
     "chat-ui-kit",
+    "in-app-messages",
     "live-chat",
     "customer-support",
     "helpdesk"
@@ -66,6 +70,10 @@
       "types": "./chat.d.ts",
       "default": "./chat.js"
     },
+    "./calls": {
+      "types": "./calls.d.ts",
+      "default": "./calls.js"
+    },
     "./waiting-room": {
       "types": "./waiting-room.d.ts",
       "default": "./waiting-room.js"
@@ -73,6 +81,10 @@
     "./chat-ui": {
       "types": "./chat-ui.d.ts",
       "default": "./chat-ui.js"
+    },
+    "./in-app": {
+      "types": "./in-app.d.ts",
+      "default": "./in-app.js"
     },
     "./live-chat": {
       "types": "./live-chat.d.ts",
@@ -106,6 +118,7 @@
     "pusher-js": ">=8",
     "react": ">=17",
     "react-native": ">=0.70",
+    "react-native-webrtc": ">=118",
     "react-native-webview": ">=13"
   },
   "peerDependenciesMeta": {
@@ -113,6 +126,9 @@
       "optional": true
     },
     "expo-notifications": {
+      "optional": true
+    },
+    "react-native-webrtc": {
       "optional": true
     },
     "react-native-webview": {

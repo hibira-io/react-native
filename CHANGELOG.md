@@ -1,7 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- `@hibira-io/react-native/in-app`: in-app messages from Hibira Push.
+  `InAppMessages` loads the messages for the device (or, before it is
+  registered, those without an audience), starts a session on launch and after
+  30 minutes away, and shows one message per trigger by priority, schedule and
+  frequency (kept in AsyncStorage). `InAppMessageHost` draws modal, full-screen
+  and banner messages with React Native components; buttons open https and
+  deep links, set tags or close. Impressions, clicks and dismissals are reported.
+- `@hibira-io/react-native/push`: `setTags()` for segments and
+  `reportSession()` (used by in-app messages).
+- `@hibira-io/react-native/push`: `track(name)` reports an event that can
+  start a journey.
+
 ## 0.4.0
 
+- `@hibira-io/react-native/calls`: voice and video calls in Chat API
+  conversations with react-native-webrtc: `startCall`, `joinCall`,
+  `useCall`, `useIncomingCall` and `onCallEvents`. The chat client gains the
+  call routes (`startCall`, `activeCall`, `joinCall`, `declineCall`,
+  `leaveCall`, ...), and `chat.call` joins `CHAT_EVENTS`.
 - `@hibira-io/react-native/live-chat`: `LiveChat` shows a Hibira Live Chat workspace's chat full screen in a `react-native-webview` (optional peer dependency), with verified users, guest name and email, the screen that opened it, topic, language and colour; `onEvent` / `onClose`; links open in the browser. `liveChatURL()`, `parseLiveChatEvent()` and `staysInChat()` for your own web view.
 - `@hibira-io/react-native/waiting-room`: queue inside the app for a Hibira waiting room. `useWaitingRoom()` / `createWaitingRoom()` follow the line live (edge socket, polling fallback), keep the ticket in AsyncStorage, take the pass when it's the app's turn, and `waitingRoomHeaders()` sends it to your API as the room's cookie. Access codes and signed invites (`code`) skip the line or open invite-only rooms.
 - `@hibira-io/react-native/chat-ui`: a ready-made chat UI kit on top of the

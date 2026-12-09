@@ -247,6 +247,69 @@ messaging().onTokenRefresh((token) => push.updateToken(token));
 
 Pass `endpoint` for a self-hosted server.
 
+### Tags and in-app messages
+
+Tags put devices into segments made in the portal (Push → Segments), for
+sends and for in-app messages:
+
+```js
+await push.setTags({ plan: 'pro', city: 'taipei', trial: null }); // null deletes a key
+```
+
+A journey in the portal set to "When an event happens" starts when the app
+reports that event:
+
+```js
+push.track('purchase'); // 1 to 64 letters, digits, _ . : -
+```
+
+In-app messages are the pop-ups and banners made in the portal (Push →
+In-app messages) or through the API. `InAppMessages` loads the ones for this
+device and `InAppMessageHost` shows them with React Native's own components
+(modal, full screen, or a banner at the top or bottom), so it works in Expo
+Go too:
+
+```jsx
+import { useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { InAppMessages, InAppMessageHost } from '@hibira-io/react-native/in-app';
+
+const inApp = new InAppMessages({ push, storage: AsyncStorage, appVersion: '2.1.0' });
+
+export default function App() {
+  useEffect(() => inApp.start(), []);
+  return (
+    <>
+      <Navigation />
+      <InAppMessageHost messages={inApp} />
+    </>
+  );
+}
+
+// Messages set to "When an event happens":
+inApp.trigger('checkout');
+```
+
+- `start()` begins a session now and each time the app comes back after 30
+  minutes or more away: it reports the session (last active, language and
+  app version for segments), loads the messages and shows the one set to
+  "When the app opens". It returns a stop function.
+- Each trigger shows one message: the highest priority one whose schedule
+  and frequency allow it. How often each message was shown is kept in
+  `storage`. `resetFrequency()` forgets it.
+- Buttons open `https://` links and app deep links (never `javascript:`,
+  `data:` or `file:`), set a tag, or close the message. Return `true` from
+  `onAction({ message, button })` to handle a button yourself.
+- Before the device is registered (or without push permission), pass
+  `instanceId` instead of `push`: the app gets messages without an audience,
+  in `locale`.
+- Impressions, clicks and dismissals show on the message's report in the
+  portal. `theme` and `dark` change the colors; `useInAppMessage(inApp)`
+  gives you the current message if you'd rather draw it yourself (call
+  `inApp.press(button)` and `inApp.dismiss()`).
+
+中文摘要：`push.setTags()` 為裝置設定標籤，用來分眾（入口網站的 Push → 分眾）。`push.track('purchase')` 回報事件，讓裝置進入設成「發生某個事件時」的旅程。`@hibira-io/react-native/in-app` 顯示在入口網站或 API 建立的 App 內訊息：`InAppMessages` 依裝置的分眾與語言載入訊息，`InAppMessageHost` 用 React Native 內建元件顯示（對話框、全螢幕、上方或下方橫幅），Expo Go 也能用。`start()` 開始一個工作階段（離開 30 分鐘以上再回來算新的一次），會回報工作階段並顯示「開啟 App 時」的訊息；`trigger('事件')` 顯示「發生事件時」的訊息。每次只顯示一則：排程與頻率允許的訊息中優先順序最高的。按鈕可開 https 連結、App 深層連結、設定標籤或關閉；不安全的連結一律不開。
+
 ## Chat
 
 `@hibira-io/react-native/chat` is a client for the
@@ -306,6 +369,52 @@ from others arrive translated a moment later; `messageText(m, 'ja')` picks
 the translation (translation needs a Chat add-on on the hosted service).
 
 中文摘要：`@hibira-io/react-native/chat` 是 Hibira Chat API 的 React Native 用戶端。`useChatClient` 用 provider 的連線收 `chat.*` 即時事件（使用者需先 `pusher.signin()`），`useChatConversation` 提供單一對話的訊息、往前翻頁、輸入中、已讀與翻譯，重連後自動補齊；`useChatConversations` 提供含未讀數的對話列表。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點；建立對話、加成員仍由你的後端呼叫。
+
+### Voice and video calls
+
+`@hibira-io/react-native/calls` adds calls of up to 8 people to any
+conversation, on top of [react-native-webrtc](https://github.com/react-native-webrtc/react-native-webrtc)
+(`npm install react-native-webrtc`, or `npx expo install react-native-webrtc
+@config-plugins/react-native-webrtc` in a development build). Hibira keeps
+track of who is in the call and runs the media servers, so you need no media
+server of your own; calls must be turned on for the app first (Chat API
+settings, or `PUT /apps/{app_id}/chat/calls/settings`).
+
+```jsx
+import * as rtc from 'react-native-webrtc';
+import { startCall, joinCall, useCall, useIncomingCall } from '@hibira-io/react-native/calls';
+
+function Calls({ chat, pusher, me, conversationId }) {
+  const [session, setSession] = useState(null);
+  const ringing = useIncomingCall(pusher, me); // a call someone else started
+  const { participants, remoteStreams, audioMuted } = useCall(session);
+
+  if (ringing && !session) {
+    return (
+      <>
+        <Button title="Answer" onPress={async () => setSession(await joinCall(chat, ringing.conversation_id, ringing.id, { pusher, rtc }))} />
+        <Button title="Decline" onPress={() => chat.declineCall(ringing.conversation_id, ringing.id)} />
+      </>
+    );
+  }
+  if (!session) return <Button title="Video call" onPress={async () => setSession(await startCall(chat, conversationId, { pusher, rtc, video: true }))} />;
+  return (
+    <>
+      {[...remoteStreams].map(([user, stream]) => <RTCView key={user} streamURL={stream.toURL()} style={{ flex: 1 }} />)}
+      <Button title={audioMuted ? 'Unmute' : 'Mute'} onPress={() => session.setMuted(!audioMuted)} />
+      <Button title="Hang up" onPress={() => session.leave().then(() => setSession(null))} />
+    </>
+  );
+}
+```
+
+The call rings every other member (with a push notification when the app is
+closed) for 60 seconds. Members join and leave as they like; the call ends
+when fewer than two are left, and a system message with its length is added
+to the conversation. Each plan includes a number of call minutes a month,
+counted per participant.
+
+中文摘要：`@hibira-io/react-native/calls` 讓對話直接通話（語音或視訊，最多 8 人），搭配 react-native-webrtc。`startCall` 發起、`joinCall` 加入、`useIncomingCall` 取得別人打來的電話、`useCall` 取得參與者與對方的影音串流；媒體伺服器由 Hibira 負責，App 需先在 Chat API 設定開啟通話。每個方案每月含一定的通話分鐘數（以每位參與者計）。
 
 ## Waiting room
 

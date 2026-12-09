@@ -148,3 +148,17 @@ test('bad config', () => {
   assert.throws(() => new HibiraPush({ instanceId: 'x' }), /getToken/);
   assert.throws(() => new HibiraPush({ instanceId: 'x', getToken: fcm(), endpoint: 'ws.hibira.io' }), /http/);
 });
+
+test('track reports a journey event once registered', async () => {
+  const api = fakePushApi();
+  const push = client(api);
+  await push.track('purchase');
+  assert.equal(api.log.length, 0, 'nothing before start');
+  await push.start();
+  await push.track('purchase');
+  const ev = api.log.at(-1);
+  assert.equal(ev[0], 'POST');
+  assert.equal(ev[1], '/reporting_api/v2/instances/inst-1/events');
+  assert.deepEqual(ev[2], { event: 'track', name: 'purchase', deviceId: 'fcm-1' });
+  await assert.rejects(() => push.track('no spaces'), /event names/);
+});

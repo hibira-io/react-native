@@ -29,3 +29,4 @@ export const Modal = host('Modal');
 export const ActivityIndicator = host('ActivityIndicator');
 export const Linking = { opened: [], openURL(url) { Linking.opened.push(url); return Promise.resolve(); } };
 export const StyleSheet = { create: (s) => s, hairlineWidth: 1 };
+export const useColorScheme = () => 'light';
