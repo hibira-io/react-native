@@ -1,7 +1,7 @@
 {
   "name": "@hibira-io/react-native",
   "version": "0.4.0",
-  "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications through Hibira Push, the Hibira Chat API, and ready-made chat screens (UI kit)",
+  "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications through Hibira Push, the Hibira Chat API, ready-made chat screens (UI kit) and Hibira waiting rooms",
   "keywords": [
     "react-native",
     "expo",
@@ -16,6 +16,8 @@
     "beams",
     "chat",
     "chat-api",
+    "waiting-room",
+    "virtual-queue",
     "messaging",
     "hibira",
     "chat-ui",
@@ -60,6 +62,10 @@
     "./chat": {
       "types": "./chat.d.ts",
       "default": "./chat.js"
+    },
+    "./waiting-room": {
+      "types": "./waiting-room.d.ts",
+      "default": "./waiting-room.js"
     },
     "./chat-ui": {
       "types": "./chat-ui.d.ts",
