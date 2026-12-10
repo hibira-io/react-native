@@ -147,6 +147,13 @@ export function createChatClient(options = {}) {
     edit: (id, seq, change) =>
       call('PUT', `${conv(id)}/messages/${seq}`, { body: typeof change === 'string' ? { text: change } : change }).then((d) => d.message),
     remove: (id, seq) => call('DELETE', `${conv(id)}/messages/${seq}`).then((d) => d.message),
+    /** Pins a message for everyone (at most 50 per conversation). */
+    pin: (id, seq) => call('POST', `${conv(id)}/messages/${seq}/pin`, { body: {} }).then((d) => d.message),
+    unpin: (id, seq) => call('DELETE', `${conv(id)}/messages/${seq}/pin`).then((d) => d.message),
+    /** The pinned messages, newest pin first. */
+    pins: (id, { signal } = {}) => call('GET', `${conv(id)}/pins`, { signal }).then((d) => d.messages ?? []),
+    /** Sends a copy (text and files) of message seq of conversation from. */
+    forward: (id, from, seq, extra = {}) => call('POST', `${conv(id)}/messages`, { body: { ...extra, forward: { conversation: from, seq } } }),
     react: (id, seq, emoji, on = true) =>
       (on
         ? call('POST', `${conv(id)}/messages/${seq}/reactions`, { body: { emoji } })
@@ -428,6 +435,8 @@ export function createConversationStore(client, id, { pageSize = 50 } = {}) {
     },
     edit: (seq, change) => keep(client.edit(id, seq, change)),
     remove: (seq) => keep(client.remove(id, seq)),
+    /** Pins or unpins a message for everyone. */
+    pin: (seq, on = true) => keep(on ? client.pin(id, seq) : client.unpin(id, seq)),
     translate: (seq, language) => keep(client.translate(id, seq, language)),
     /** Adds the user's reaction, or takes it back if they already reacted. */
     async toggleReaction(seq, emoji) {

@@ -52,6 +52,40 @@ export interface ChatMessage {
   language?: string;
   /** The text translated, by BCP 47 language tag. */
   translations?: Record<string, string>;
+  /** The message this one quotes, as that message is now. */
+  reply_to?: ChatQuote;
+  /** Members the message mentions. */
+  mentions?: string[];
+  /** Set while the message is pinned. */
+  pinned_at?: string;
+  pinned_by?: string;
+  /** Set on a forwarded copy: who wrote the original. */
+  forwarded?: { sender?: string; name?: string };
+  /** A preview of the first link in the text. */
+  links?: ChatLinkPreview[];
+}
+
+/** The quoted message of a reply. */
+export interface ChatQuote {
+  seq: number;
+  id?: string;
+  sender?: string;
+  name?: string;
+  /** Up to 200 characters. */
+  text?: string;
+  attachment?: string;
+  content_type?: string;
+  deleted?: boolean;
+}
+
+/** A preview of a link, read by the server. */
+export interface ChatLinkPreview {
+  url: string;
+  title?: string;
+  description?: string;
+  /** An https image. */
+  image?: string;
+  site?: string;
 }
 
 export interface ChatReport {
@@ -69,6 +103,14 @@ export interface SendInput {
   metadata?: Record<string, unknown>;
   attachments?: Pick<ChatAttachment, 'id' | 'name' | 'content_type'>[];
   visible_to?: string[];
+  /** The seq of a message to quote. */
+  reply_to?: number;
+  /** Members to mention (notified even when their push is offline-only). */
+  mentions?: string[];
+  /** Send a copy of a message from another conversation the user is in. */
+  forward?: { conversation: string; seq: number };
+  /** false: no preview of the first link. */
+  link_preview?: boolean;
 }
 
 /** A Blob, or what an image or document picker returns. */
@@ -142,6 +184,12 @@ export interface ChatClient {
   send(id: string, message: string | SendInput): Promise<{ message: ChatMessage; push?: { users: number; error?: string } }>;
   edit(id: string, seq: number, change: string | { text?: string; metadata?: Record<string, unknown> }): Promise<ChatMessage>;
   remove(id: string, seq: number): Promise<ChatMessage>;
+  pin(id: string, seq: number): Promise<ChatMessage>;
+  unpin(id: string, seq: number): Promise<ChatMessage>;
+  /** Pinned messages, newest pin first. */
+  pins(id: string, options?: { signal?: AbortSignal }): Promise<ChatMessage[]>;
+  /** Sends a copy (text and files) of message seq of conversation from into id. */
+  forward(id: string, from: string, seq: number, extra?: Omit<SendInput, 'forward'>): Promise<{ message: ChatMessage }>;
   react(id: string, seq: number, emoji: string, on?: boolean): Promise<ChatMessage>;
   report(id: string, seq: number, reason?: string): Promise<ChatReport>;
   read(id: string, seq: number): Promise<{ read_seq: number }>;
@@ -204,6 +252,8 @@ export interface ConversationStore {
   send(message: string | SendInput): Promise<ChatMessage>;
   edit(seq: number, change: string | { text?: string; metadata?: Record<string, unknown> }): Promise<ChatMessage>;
   remove(seq: number): Promise<ChatMessage>;
+  /** Pins (on, default) or unpins a message for everyone. */
+  pin(seq: number, on?: boolean): Promise<ChatMessage>;
   translate(seq: number, language: string): Promise<ChatMessage>;
   toggleReaction(seq: number, emoji: string): Promise<ChatMessage>;
   markRead(): Promise<void>;

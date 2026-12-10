@@ -31,7 +31,18 @@ export const CHAT_UI_STRINGS = {
     "sendError": "Couldn't send. Tap to retry.",
     "attachment": "Attachment",
     "you": "You",
-    "reported": "Reported. Thanks for letting us know."
+    "reported": "Reported. Thanks for letting us know.",
+    "reply": "Reply",
+    "replyingTo": "Replying to {name}",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "forward": "Forward",
+    "forwardedFrom": "Forwarded from {name}",
+    "quoteDeleted": "The original message was deleted",
+    "search": "Search",
+    "searchPlaceholder": "Search messages",
+    "noResults": "No messages match"
   },
   "zh-TW": {
     "chats": "聊天",
@@ -63,7 +74,18 @@ export const CHAT_UI_STRINGS = {
     "sendError": "傳送失敗，點一下重試",
     "attachment": "附件",
     "you": "你",
-    "reported": "已收到檢舉，謝謝你告訴我們。"
+    "reported": "已收到檢舉，謝謝你告訴我們。",
+    "reply": "回覆",
+    "replyingTo": "回覆 {name}",
+    "pin": "釘選",
+    "unpin": "取消釘選",
+    "pinned": "已釘選",
+    "forward": "轉傳",
+    "forwardedFrom": "轉傳自 {name}",
+    "quoteDeleted": "原訊息已刪除",
+    "search": "搜尋",
+    "searchPlaceholder": "搜尋訊息",
+    "noResults": "找不到符合的訊息"
   },
   "zh-CN": {
     "chats": "聊天",
@@ -95,7 +117,18 @@ export const CHAT_UI_STRINGS = {
     "sendError": "发送失败，点击重试",
     "attachment": "附件",
     "you": "你",
-    "reported": "已收到举报，感谢反馈。"
+    "reported": "已收到举报，感谢反馈。",
+    "reply": "回复",
+    "replyingTo": "回复 {name}",
+    "pin": "置顶",
+    "unpin": "取消置顶",
+    "pinned": "已置顶",
+    "forward": "转发",
+    "forwardedFrom": "转发自 {name}",
+    "quoteDeleted": "原消息已删除",
+    "search": "搜索",
+    "searchPlaceholder": "搜索消息",
+    "noResults": "没有匹配的消息"
   },
   "ja": {
     "chats": "チャット",
@@ -127,7 +160,18 @@ export const CHAT_UI_STRINGS = {
     "sendError": "送信できませんでした。タップして再試行",
     "attachment": "添付ファイル",
     "you": "あなた",
-    "reported": "報告を受け付けました。ありがとうございます。"
+    "reported": "報告を受け付けました。ありがとうございます。",
+    "reply": "返信",
+    "replyingTo": "{name} への返信",
+    "pin": "ピン留め",
+    "unpin": "ピン留めを外す",
+    "pinned": "ピン留め中",
+    "forward": "転送",
+    "forwardedFrom": "{name} から転送",
+    "quoteDeleted": "元のメッセージは削除されました",
+    "search": "検索",
+    "searchPlaceholder": "メッセージを検索",
+    "noResults": "一致するメッセージはありません"
   },
   "ko": {
     "chats": "채팅",
@@ -159,7 +203,18 @@ export const CHAT_UI_STRINGS = {
     "sendError": "보내지 못했습니다. 눌러서 다시 시도",
     "attachment": "첨부 파일",
     "you": "나",
-    "reported": "신고가 접수되었습니다. 감사합니다."
+    "reported": "신고가 접수되었습니다. 감사합니다.",
+    "reply": "답장",
+    "replyingTo": "{name}님에게 답장",
+    "pin": "고정",
+    "unpin": "고정 해제",
+    "pinned": "고정됨",
+    "forward": "전달",
+    "forwardedFrom": "{name}님의 메시지 전달",
+    "quoteDeleted": "원본 메시지가 삭제되었습니다",
+    "search": "검색",
+    "searchPlaceholder": "메시지 검색",
+    "noResults": "일치하는 메시지가 없습니다"
   },
   "th": {
     "chats": "แชท",
@@ -191,7 +246,18 @@ export const CHAT_UI_STRINGS = {
     "sendError": "ส่งไม่สำเร็จ แตะเพื่อลองอีกครั้ง",
     "attachment": "ไฟล์แนบ",
     "you": "คุณ",
-    "reported": "ได้รับรายงานแล้ว ขอบคุณที่แจ้งให้เราทราบ"
+    "reported": "ได้รับรายงานแล้ว ขอบคุณที่แจ้งให้เราทราบ",
+    "reply": "ตอบกลับ",
+    "replyingTo": "ตอบกลับ {name}",
+    "pin": "ปักหมุด",
+    "unpin": "เลิกปักหมุด",
+    "pinned": "ปักหมุดแล้ว",
+    "forward": "ส่งต่อ",
+    "forwardedFrom": "ส่งต่อจาก {name}",
+    "quoteDeleted": "ข้อความต้นฉบับถูกลบแล้ว",
+    "search": "ค้นหา",
+    "searchPlaceholder": "ค้นหาข้อความ",
+    "noResults": "ไม่พบข้อความที่ตรงกัน"
   },
   "vi": {
     "chats": "Trò chuyện",
@@ -223,6 +289,17 @@ export const CHAT_UI_STRINGS = {
     "sendError": "Không gửi được. Chạm để thử lại.",
     "attachment": "Tệp đính kèm",
     "you": "Bạn",
-    "reported": "Đã gửi báo cáo. Cảm ơn bạn."
+    "reported": "Đã gửi báo cáo. Cảm ơn bạn.",
+    "reply": "Trả lời",
+    "replyingTo": "Đang trả lời {name}",
+    "pin": "Ghim",
+    "unpin": "Bỏ ghim",
+    "pinned": "Đã ghim",
+    "forward": "Chuyển tiếp",
+    "forwardedFrom": "Chuyển tiếp từ {name}",
+    "quoteDeleted": "Tin nhắn gốc đã bị xóa",
+    "search": "Tìm kiếm",
+    "searchPlaceholder": "Tìm tin nhắn",
+    "noResults": "Không có tin nhắn phù hợp"
   }
 };

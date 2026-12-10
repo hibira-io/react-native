@@ -8,6 +8,7 @@ import {
   ChatUIProvider,
   ConversationList,
   ConversationView,
+  MessageSearch,
   chatUIStrings,
   conversationTitle,
   formatListTime,
@@ -136,7 +137,8 @@ function conversationServer() {
     if (m === 'GET' && p === '/conversations/c') return [200, { conversation: { id: 'c', members: [{ user_id: 'ann', read_seq: 1 }, { user_id: 'bob', read_seq: 2 }], last_seq: seq } }];
     if (m === 'GET' && p.startsWith('/conversations/c/messages')) return [200, { messages, last_seq: seq }];
     if (m === 'POST' && p === '/conversations/c/messages') {
-      const sent = { ...msg(++seq, 'ann', body.text ?? ''), attachments: body.attachments };
+      const q = body.reply_to ? messages.find((x) => x.seq === body.reply_to) : null;
+      const sent = { ...msg(++seq, 'ann', body.text ?? ''), attachments: body.attachments, ...(q ? { reply_to: { seq: q.seq, sender: q.sender, text: q.text } } : {}) };
       messages.push(sent);
       return [201, { message: sent }];
     }
@@ -150,6 +152,14 @@ function conversationServer() {
     if (m === 'POST' && p === '/conversations/c/typing') return [200, {}];
     if (m === 'POST' && p === '/conversations/c/attachments') return [201, { attachment: { id: 'f1', name: 'a.png', content_type: 'image/png' } }];
     if (m === 'POST' && p.endsWith('/reports')) return [201, { report: { id: 'r' } }];
+    if (m === 'GET' && p === '/conversations/c/pins') return [200, { messages: messages.filter((x) => x.pinned_at) }];
+    if (p.endsWith('/pin')) {
+      const s = Number(p.split('/').at(-2));
+      const i = messages.findIndex((x) => x.seq === s);
+      messages[i] = m === 'POST' ? { ...messages[i], pinned_at: at(55), pinned_by: 'ann' } : { ...messages[i], pinned_at: undefined };
+      return [200, { message: messages[i] }];
+    }
+    if (m === 'GET' && p.startsWith('/conversations/c/search')) return [200, { messages: messages.filter((x) => x.text.includes('Hi')), next: '' }];
     return undefined;
   });
 }
@@ -217,5 +227,70 @@ test('ConversationView speaks the provider language', async () => {
   });
   await wait();
   assert.equal(r.root.find((n) => n.type === 'TextInput').props.placeholder, '輸入訊息');
+  await act(async () => r.unmount());
+});
+
+test('ConversationView: reply with a quote, pin to the bar, link cards, forwarded copies, search', async () => {
+  const fetch = conversationServer();
+  const client = createChatClient({ appId: 'a', token: jwt('ann'), fetch });
+  const forwarded = [];
+  let r;
+  await act(async () => {
+    r = TestRenderer.create(h(ConversationView, { client, conversationId: 'c', onForward: (m) => forwarded.push(m.seq) }));
+  });
+  await wait();
+  const rows = () => r.root.find((n) => n.type === 'FlatList' && n.props.inverted);
+  const render = (row) => mount(rows().props.renderItem({ item: row }));
+  const sheet = () => r.root.find((n) => n.type === 'Modal');
+  const press = async (label) => act(async () => sheet().findAll((n) => n.type === 'Pressable' && texts(n) === label)[0].props.onPress());
+  const theirs = () => render(rows().props.data.find((x) => x.message?.seq === 1)).root.find((n) => n.props.testID === 'message-1');
+
+  // Reply: the bar shows who, sending carries reply_to, the bubble shows the quote.
+  { const b = theirs(); await act(async () => b.props.onLongPress()); }
+  assert.match(texts(sheet()), /Reply.*Forward.*Pin/);
+  await press('Reply');
+  assert.match(texts(r.root.find((n) => n.props.testID === 'chat-replying')), /Replying to bob/);
+  await act(async () => r.root.find((n) => n.type === 'TextInput').props.onChangeText('Hi Bob'));
+  await act(async () => r.root.find((n) => n.props.testID === 'chat-send').props.onPress());
+  await wait();
+  const sent = fetch.calls.find((c) => c.method === 'POST' && c.path === '/conversations/c/messages');
+  assert.equal(sent.body.reply_to, 1);
+  assert.equal(r.root.findAll((n) => n.props.testID === 'chat-replying').length, 0);
+  const reply = rows().props.data.find((x) => x.message?.reply_to);
+  assert.match(texts(render(reply).root), /bob \| Hi Ann \| Hi Bob/);
+
+  // Forward hands the message to the app.
+  { const b = theirs(); await act(async () => b.props.onLongPress()); }
+  await press('Forward');
+  assert.deepEqual(forwarded, [1]);
+
+  // Pin: the bar on top shows it.
+  { const b = theirs(); await act(async () => b.props.onLongPress()); }
+  await press('Pin');
+  await wait();
+  assert.match(texts(r.root.find((n) => n.props.testID === 'chat-pinned')), /Pinned \| Hi Ann/);
+  { const b = theirs(); await act(async () => b.props.onLongPress()); }
+  await press('Unpin');
+  await wait();
+  assert.equal(r.root.findAll((n) => n.props.testID === 'chat-pinned').length, 0);
+  await act(async () => r.unmount());
+});
+
+test('MessageSearch lists the matches', async () => {
+  const fetch = conversationServer();
+  const client = createChatClient({ appId: 'a', token: jwt('ann'), fetch });
+  const picked = [];
+  let r;
+  await act(async () => {
+    r = TestRenderer.create(h(MessageSearch, { client, conversationId: 'c', onSelect: (m) => picked.push(m.seq) }));
+  });
+  await act(async () => r.root.find((n) => n.props.testID === 'chat-search').props.onChangeText('Hi'));
+  await act(async () => r.root.find((n) => n.props.testID === 'chat-search').props.onSubmitEditing());
+  await wait();
+  const list = r.root.find((n) => n.type === 'FlatList');
+  assert.equal(list.props.data.length, 1);
+  const row = mount(list.props.renderItem({ item: list.props.data[0] }));
+  await act(async () => row.root.findAll((n) => n.type === 'Pressable')[0].props.onPress());
+  assert.deepEqual(picked, [1]);
   await act(async () => r.unmount());
 });

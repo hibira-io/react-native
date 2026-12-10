@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Chat: replies, mentions, pins, forwards and link previews (Hibira Chat
+  API). `send()` takes `reply_to`, `mentions`, `forward` and `link_preview`;
+  the client gains `pin()`, `unpin()`, `pins()` and `forward()`, the
+  conversation `pin(seq, on)`. Chat UI kit: quotes in bubbles, a "Replying
+  to" bar, link preview cards, "Forwarded from" marks, a pinned bar, Reply /
+  Pin / Unpin / Forward (`onForward`) in the long-press menu, and
+  `MessageSearch`. New strings in all seven languages.
 - `@hibira-io/react-native/in-app`: in-app messages from Hibira Push.
   `InAppMessages` loads the messages for the device (or, before it is
   registered, those without an audience), starts a session on launch and after

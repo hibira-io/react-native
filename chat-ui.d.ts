@@ -23,7 +23,8 @@ export type ChatUIStringKey =
   | 'chats' | 'noConversations' | 'noMessages' | 'placeholder' | 'send' | 'attach' | 'typingOne' | 'typingMany'
   | 'edited' | 'deleted' | 'seen' | 'today' | 'yesterday' | 'loading' | 'react' | 'copy' | 'edit' | 'delete'
   | 'translate' | 'report' | 'cancel' | 'save' | 'editing' | 'closed' | 'retry' | 'loadError' | 'sendError'
-  | 'attachment' | 'you' | 'reported';
+  | 'attachment' | 'you' | 'reported' | 'reply' | 'replyingTo' | 'pin' | 'unpin' | 'pinned' | 'forward'
+  | 'forwardedFrom' | 'quoteDeleted' | 'search' | 'searchPlaceholder' | 'noResults';
 export type ChatUIStrings = Record<ChatUIStringKey, string>;
 
 /** Built-in strings: en, zh-TW, zh-CN, ja, ko, th, vi. */
@@ -88,6 +89,10 @@ export interface ConversationViewProps {
   language?: string;
   /** Show senders' names above their messages (default: in groups of 3+). */
   showNames?: boolean;
+  /** Adds Forward to the long-press menu: pick where to send it, then call client.forward(). */
+  onForward?: (message: ChatMessage) => void;
+  /** Adds Pin and Unpin to the long-press menu and the pinned bar on top (default true). */
+  pins?: boolean;
   /** A React Native style for the outer view. */
   style?: unknown;
 }
@@ -95,6 +100,9 @@ export function ConversationView(props: ConversationViewProps): ReactElement;
 
 export interface ComposerProps {
   onSend: (text: string) => Promise<unknown> | unknown;
+  /** The message being answered: shows a "Replying to" bar. */
+  replyTo?: ChatMessage | null;
+  onCancelReply?: () => void;
   onTyping?: () => void;
   onPickAttachment?: () => void;
   editing?: ChatMessage | null;
@@ -104,6 +112,16 @@ export interface ComposerProps {
 }
 export function Composer(props: ComposerProps): ReactElement;
 export function TypingIndicator(props: { users: string[] }): ReactElement | null;
+
+export interface MessageSearchProps {
+  client: ChatClient;
+  conversationId: string;
+  /** Called with the message the user taps. */
+  onSelect?: (message: ChatMessage) => void;
+  style?: unknown;
+}
+/** A search field and the matching messages of one conversation. */
+export function MessageSearch(props: MessageSearchProps): ReactElement;
 
 export interface MessageRow {
   key: string;
