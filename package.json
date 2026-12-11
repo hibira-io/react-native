@@ -1,6 +1,6 @@
 {
   "name": "@hibira-io/react-native",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "React Native and Expo hooks for Hibira and other Pusher-compatible servers: channels, events, presence, LLM streams, chunked payloads that fit 4 KB messages, push notifications and in-app messages through Hibira Push, the Hibira Chat API, ready-made chat screens (UI kit), voice and video calls, Hibira waiting rooms and Hibira Live Chat inside the app",
   "keywords": [
     "react-native",

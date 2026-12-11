@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Chat: replies, mentions, pins, forwards and link previews (Hibira Chat
   API). `send()` takes `reply_to`, `mentions`, `forward` and `link_preview`;
