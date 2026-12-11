@@ -501,8 +501,12 @@ native modules, works in Expo Go):
 - **`ConversationView`**: one conversation, ready to drop into a screen:
   message bubbles grouped by sender, day separators, older messages as the
   user scrolls up, "Seen" under your last read message, typing indicator,
-  reaction chips, images and files, edited/deleted states, and a
-  long-press menu to react, copy, edit, delete, translate or report.
+  reaction chips, images and files, edited/deleted states, quotes of
+  replies, link preview cards, "Forwarded from" marks, a pinned bar on top,
+  and a long-press menu to react, reply, copy, forward, pin, edit, delete,
+  translate or report.
+- **`MessageSearch`**: a search field and the matching messages of a
+  conversation (`onSelect` gets the tapped one).
 - **`Composer`**, **`TypingIndicator`**, **`Avatar`** on their own for
   custom layouts.
 - **Themes and languages**: `lightTheme` / `darkTheme` or your own colours,
@@ -554,7 +558,16 @@ server for each conversation's last message (`include=last_message`); set
 `previews={false}` to skip it. Every piece is exported, so you can keep the
 list and write your own bubbles, or the other way round.
 
-中文摘要：`@hibira-io/react-native/chat-ui` 是現成的聊天畫面元件：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、長按選單可回應／複製／編輯／刪除／翻譯／檢舉）。只用 React Native 內建元件，Expo Go 可用；支援淺色／深色主題與 7 種語言字串，皆可自訂。
+Replies, pins and forwards: Reply in the long-press menu shows a "Replying
+to" bar and sends `reply_to`; Pin/Unpin pins for everyone (the newest pin
+shows on top; `pins={false}` hides both). Forward appears when you pass
+`onForward={(m) => ...}`: let the user pick a conversation, then call
+`chat.forward(targetId, conversationId, m.seq)`. On the client:
+`send(id, { text, reply_to, mentions, link_preview })`, `pin()`, `unpin()`,
+`pins()`, `forward()`; messages carry `reply_to`, `mentions`, `pinned_at`,
+`forwarded` and `links` (link previews).
+
+中文摘要：`@hibira-io/react-native/chat-ui` 是現成的聊天畫面元件：`ConversationList`（對話列表，含最後一則訊息預覽、時間、未讀數）與 `ConversationView`（訊息泡泡、日期分隔、往上捲載入更早訊息、已讀、輸入中、表情回應、圖片與檔案、長按選單可回應／複製／編輯／刪除／翻譯／檢舉）。只用 React Native 內建元件，Expo Go 可用；支援淺色／深色主題與 7 種語言字串，皆可自訂。0.5.0 新增引用回覆、釘選（上方顯示釘選列）、轉傳（`onForward`）、連結預覽卡片、`MessageSearch` 訊息搜尋；用戶端新增 `reply_to`、`mentions`、`pin()`／`unpin()`／`pins()`、`forward()`。
 
 ## Example
 

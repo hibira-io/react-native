@@ -280,6 +280,40 @@ export function messageRows(messages, { strings, gapMinutes = 5 } = {}) {
   return rows.reverse();
 }
 
+/** The quoted message of a reply, inside the bubble. */
+function Quote({ q, mine }) {
+  const { theme: t, strings: s, displayName } = useChatUI();
+  const fg = mine ? t.ownBubbleText : t.otherBubbleText;
+  const body = q.deleted ? s.quoteDeleted : q.text || (q.attachment ? `📎 ${q.attachment}` : '');
+  return h(
+    View,
+    { style: [styles.quote, { borderLeftColor: mine ? t.onAccent : t.accent, backgroundColor: mine ? 'rgba(255,255,255,0.16)' : t.background }], testID: `quote-${q.seq}` },
+    h(Text, { style: { color: fg, fontSize: 12, fontWeight: '600', opacity: 0.85 }, numberOfLines: 1 }, q.name ?? displayName(q.sender ?? '')),
+    h(Text, { style: { color: fg, fontSize: 13, opacity: 0.85, fontStyle: q.deleted ? 'italic' : 'normal' }, numberOfLines: 2 }, body),
+  );
+}
+
+/** A preview of the first link: tap opens it. */
+function LinkCard({ link, mine }) {
+  const { theme: t } = useChatUI();
+  if (!/^https?:\/\//.test(link.url ?? '') || !(link.title || link.description)) return null;
+  const fg = mine ? t.ownBubbleText : t.otherBubbleText;
+  let host = link.site ?? '';
+  if (!host) host = link.url.replace(/^https?:\/\//, '').split('/')[0];
+  return h(
+    Pressable,
+    { onPress: () => Linking.openURL(link.url), accessibilityRole: 'link', style: [styles.link, { borderColor: mine ? 'rgba(255,255,255,0.35)' : t.border }] },
+    /^https:\/\//.test(link.image ?? '') ? h(Image, { source: { uri: link.image }, style: styles.linkImage, resizeMode: 'cover' }) : null,
+    h(
+      View,
+      { style: { flex: 1 } },
+      h(Text, { style: { color: fg, fontSize: 11, opacity: 0.7 }, numberOfLines: 1 }, host),
+      link.title ? h(Text, { style: { color: fg, fontSize: 14, fontWeight: '600' }, numberOfLines: 1 }, link.title) : null,
+      link.description ? h(Text, { style: { color: fg, fontSize: 12, opacity: 0.8 }, numberOfLines: 2 }, link.description) : null,
+    ),
+  );
+}
+
 function Bubble({ message: m, mine, first, last, seen, onLongPress, onReact, onOpenAttachment, me, language, showName }) {
   const { theme: t, strings: s, displayName } = useChatUI();
   const deleted = !!m.deleted_at;
@@ -309,6 +343,10 @@ function Bubble({ message: m, mine, first, last, seen, onLongPress, onReact, onO
           testID: `message-${m.seq}`,
           style: [styles.bubble, { backgroundColor: bg, borderRadius: r }, corners, deleted && { backgroundColor: 'transparent', borderWidth: 1, borderColor: t.border }],
         },
+        !deleted && m.forwarded
+          ? h(Text, { style: { color: fg, fontSize: 12, fontStyle: 'italic', opacity: 0.8, marginBottom: 2 } }, `↪ ${fill(s.forwardedFrom, { name: m.forwarded.name ?? displayName(m.forwarded.sender ?? '') })}`)
+          : null,
+        !deleted && m.reply_to ? h(Quote, { q: m.reply_to, mine }) : null,
         ...(m.attachments ?? []).map((a) =>
           a.content_type?.startsWith('image/') && a.url
             ? h(
@@ -323,10 +361,11 @@ function Bubble({ message: m, mine, first, last, seen, onLongPress, onReact, onO
               ),
         ),
         text ? h(Text, { style: { color: deleted ? t.mutedText : fg, fontSize: t.fontSize, fontStyle: deleted ? 'italic' : 'normal' }, selectable: !deleted }, text) : null,
+        !deleted && m.links?.[0] ? h(LinkCard, { link: m.links[0], mine }) : null,
         h(
           Text,
           { style: [styles.meta, { color: deleted ? t.mutedText : mine ? 'rgba(255,255,255,0.75)' : t.mutedText }] },
-          [translated ? `${s.translate} · ` : '', m.edited_at && !deleted ? `${s.edited} · ` : '', clock(m.created_at)].join(''),
+          [m.pinned_at && !deleted ? '📌 ' : '', translated ? `${s.translate} · ` : '', m.edited_at && !deleted ? `${s.edited} · ` : '', clock(m.created_at)].join(''),
         ),
       ),
       reactions.length
@@ -400,8 +439,8 @@ export function TypingIndicator({ users }) {
  * The message box: grows with the text, tells the others the user is
  * typing, and offers a file button when onPickAttachment is given.
  */
-export function Composer({ onSend, onTyping, onPickAttachment, editing, onCancelEdit, disabled, placeholder }) {
-  const { theme: t, strings: s } = useChatUI();
+export function Composer({ onSend, onTyping, onPickAttachment, editing, onCancelEdit, replyTo, onCancelReply, disabled, placeholder }) {
+  const { theme: t, strings: s, displayName } = useChatUI();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -429,7 +468,19 @@ export function Composer({ onSend, onTyping, onPickAttachment, editing, onCancel
           h(Text, { style: [styles.small, { color: t.mutedText, flex: 1 }] }, s.editing),
           h(Pressable, { onPress: () => { setText(''); onCancelEdit?.(); }, accessibilityRole: 'button', hitSlop: 8 }, h(Text, { style: [styles.small, { color: t.accent }] }, s.cancel)),
         )
-      : null,
+      : replyTo
+        ? h(
+            View,
+            { style: [styles.editBar, { backgroundColor: t.surface, borderLeftWidth: 3, borderLeftColor: t.accent }], testID: 'chat-replying' },
+            h(
+              View,
+              { style: { flex: 1 } },
+              h(Text, { style: [styles.small, { color: t.text, fontWeight: '600' }], numberOfLines: 1 }, fill(s.replyingTo, { name: replyTo.name ?? displayName(replyTo.sender ?? '') })),
+              h(Text, { style: [styles.small, { color: t.mutedText }], numberOfLines: 1 }, messageText(replyTo) || s.attachment),
+            ),
+            h(Pressable, { onPress: onCancelReply, accessibilityRole: 'button', accessibilityLabel: s.cancel, hitSlop: 8 }, h(Text, { style: { color: t.mutedText, fontSize: 16 } }, '✕')),
+          )
+        : null,
     h(
       View,
       { style: styles.composer },
@@ -483,6 +534,8 @@ export function ConversationView({
   reactions = DEFAULT_REACTIONS,
   language,
   showNames,
+  onForward,
+  pins = true,
   style,
 }) {
   const { theme: t, strings: s } = useChatUI();
@@ -490,6 +543,28 @@ export function ConversationView({
   const me = client.user();
   const [menu, setMenu] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
+  const [pinned, setPinned] = useState([]);
+  useEffect(() => {
+    if (!pins || !client.pins) return undefined;
+    let live = true;
+    client.pins(conversationId).then((l) => live && setPinned(l), () => {});
+    return () => {
+      live = false;
+    };
+  }, [client, conversationId, pins]);
+  // Pins and unpins seen on loaded messages (live events included) keep the bar current.
+  useEffect(() => {
+    if (!pins) return;
+    setPinned((list) => {
+      const by = new Map(list.map((x) => [x.seq, x]));
+      for (const x of chat.messages) {
+        if (x.pinned_at && !x.deleted_at) by.set(x.seq, x);
+        else by.delete(x.seq);
+      }
+      return [...by.values()].sort((a, b) => String(b.pinned_at).localeCompare(String(a.pinned_at)));
+    });
+  }, [chat.messages, pins]);
   const [notice, setNotice] = useState('');
   const lastRead = useRef(0);
   const rows = useMemo(() => messageRows(chat.messages, { strings: s }), [chat.messages, s]);
@@ -523,6 +598,11 @@ export function ConversationView({
       setEditing(null);
       return;
     }
+    if (replyTo) {
+      await chat.send({ text, reply_to: replyTo.seq });
+      setReplyTo(null);
+      return;
+    }
     await chat.send(text);
   };
   const pick = onPickAttachment
@@ -538,8 +618,11 @@ export function ConversationView({
   const close = () => setMenu(null);
   const actions = m
     ? [
+        { label: s.reply, onPress: () => { setEditing(null); setReplyTo(m); close(); } },
         onCopy && messageText(m) ? { label: s.copy, onPress: () => { onCopy(messageText(m)); close(); } } : null,
-        m.sender === me ? { label: s.edit, onPress: () => { setEditing(m); close(); } } : null,
+        onForward ? { label: s.forward, onPress: () => { onForward(m); close(); } } : null,
+        pins ? { label: m.pinned_at ? s.unpin : s.pin, onPress: () => { chat.pin(m.seq, !m.pinned_at).catch(() => {}); close(); } } : null,
+        m.sender === me ? { label: s.edit, onPress: () => { setReplyTo(null); setEditing(m); close(); } } : null,
         language && m.language !== language && !m.translations?.[language]
           ? { label: s.translate, onPress: () => { chat.translate(m.seq, language).catch(() => {}); close(); } }
           : null,
@@ -580,9 +663,23 @@ export function ConversationView({
       h(Pressable, { onPress: () => chat.refresh(), accessibilityRole: 'button' }, h(Text, { style: { color: t.accent, fontWeight: '600' } }, s.retry)),
     );
   }
+  const top = pinned[0];
   return h(
     View,
     { style: [{ flex: 1, backgroundColor: t.background }, style] },
+    top
+      ? h(
+          Pressable,
+          { onLongPress: () => setMenu(top), style: [styles.pinBar, { backgroundColor: t.surface, borderBottomColor: t.border }], testID: 'chat-pinned', accessibilityRole: 'summary' },
+          h(Text, { style: { fontSize: 14 } }, '📌'),
+          h(
+            View,
+            { style: { flex: 1, marginLeft: 8 } },
+            h(Text, { style: [styles.small, { color: t.accent, fontWeight: '600' }] }, pinned.length > 1 ? `${s.pinned} (${pinned.length})` : s.pinned),
+            h(Text, { style: { color: t.text, fontSize: 13 }, numberOfLines: 1 }, messageText(top) || s.attachment),
+          ),
+        )
+      : null,
     h(FlatList, {
       inverted: true,
       data: rows,
@@ -599,7 +696,7 @@ export function ConversationView({
     notice ? h(Text, { style: [styles.small, { color: t.mutedText, textAlign: 'center', padding: 6 }] }, notice) : null,
     chat.closed
       ? h(View, { style: [styles.closed, { borderTopColor: t.border }] }, h(Text, { style: { color: t.mutedText } }, s.closed))
-      : h(Composer, { onSend: send, onTyping: chat.typing, onPickAttachment: pick, editing, onCancelEdit: () => setEditing(null) }),
+      : h(Composer, { onSend: send, onTyping: chat.typing, onPickAttachment: pick, editing, onCancelEdit: () => setEditing(null), replyTo, onCancelReply: () => setReplyTo(null) }),
     h(ActionSheet, {
       visible: !!m,
       onClose: close,
@@ -609,6 +706,58 @@ export function ConversationView({
         close();
       },
       actions,
+    }),
+  );
+}
+
+/** A search field and the matching messages of one conversation. */
+export function MessageSearch({ client, conversationId, onSelect, style }) {
+  const { theme: t, strings: s, displayName } = useChatUI();
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    const v = q.trim();
+    if (!v) return setHits(null);
+    setBusy(true);
+    try {
+      setHits((await client.search(conversationId, v)).messages ?? []);
+    } catch {
+      setHits([]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return h(
+    View,
+    { style: [{ flex: 1, backgroundColor: t.background }, style] },
+    h(TextInput, {
+      value: q,
+      onChangeText: setQ,
+      onSubmitEditing: run,
+      returnKeyType: 'search',
+      placeholder: s.searchPlaceholder,
+      placeholderTextColor: t.mutedText,
+      accessibilityLabel: s.search,
+      style: [styles.input, { flex: 0, margin: 12, color: t.text, backgroundColor: t.surface, fontSize: t.fontSize }],
+      testID: 'chat-search',
+    }),
+    busy ? h(ActivityIndicator, { color: t.accent }) : null,
+    hits && !hits.length ? h(Text, { style: { color: t.mutedText, textAlign: 'center', padding: 16 } }, s.noResults) : null,
+    h(FlatList, {
+      data: hits ?? [],
+      keyExtractor: (m) => String(m.seq),
+      renderItem: ({ item: m }) =>
+        h(
+          Pressable,
+          { onPress: () => onSelect?.(m), style: ({ pressed }) => [styles.row, { borderBottomColor: t.border }, pressed && { backgroundColor: t.surface }] },
+          h(
+            View,
+            { style: styles.rowBody },
+            h(View, { style: styles.rowTop }, h(Text, { style: [styles.rowTitle, { color: t.text, fontWeight: '600', fontSize: 14 }], numberOfLines: 1 }, m.name ?? displayName(m.sender ?? '')), h(Text, { style: [styles.small, { color: t.mutedText }] }, clock(m.created_at))),
+            h(Text, { style: [styles.preview, { color: t.mutedText }], numberOfLines: 2 }, messageText(m)),
+          ),
+        ),
     }),
   );
 }
@@ -641,4 +790,8 @@ const styles = StyleSheet.create({
   roundButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   editBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 6 },
   closed: { padding: 16, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+  quote: { borderLeftWidth: 3, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, marginBottom: 4 },
+  link: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, padding: 8, marginTop: 6, maxWidth: 280 },
+  linkImage: { width: 48, height: 48, borderRadius: 6, marginRight: 8 },
+  pinBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
 });
